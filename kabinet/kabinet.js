@@ -57,7 +57,7 @@ async function loadAll() {
   const s = net.sb(), q = (t, o = 'created_at') => net.rows(s.from(t).select('*').order(o));
   const [p, kids, devices, robots, orders, staff] = await Promise.all([net.rows(s.from('profiles').select('*').eq('id', me.id)), q('kids'), q('kid_devices', 'added_at'), net.rows(s.from('robots').select('id,kid_id,name')), net.rows(s.from('orders').select('*').eq('parent', me.id).order('no', { ascending: false })), net.rows(s.from('staff').select('role').eq('user_id', me.id))]);
   D = { ...D, me: p[0], kids, devices, robots, orders, roles: staff.map(x => x.role) };
-  if (D.roles.length && !window.PULT) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'pult.js?12251336'; e.onload = ok; e.onerror = no; document.head.append(e); });
+  if (D.roles.length && !window.PULT) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'pult.js?12251434'; e.onload = ok; e.onerror = no; document.head.append(e); });
   if (D.roles.length) await PULT.load();
 }
 function draw() {
