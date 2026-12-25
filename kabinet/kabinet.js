@@ -1,0 +1,105 @@
+// Настоящий кабинет: вход, семья, заказы. Все права проверяет база, здесь только экран.
+const root = document.getElementById('root'), $ = s => document.querySelector(s);
+const CONSENT = '2026-12'; // версия текста согласия, та же дата стоит в /privacy/
+const STEPS = ['Робот придуман', 'Безопасный и прочный?', 'Точная цена и срок', 'Одобрение и оплата', 'Делаем детали', 'Собираем коробку', 'Коробка в пути', 'Робот у семьи'];
+const ASK = { card: 'корпус из картона', pickup: 'забрать самим', other: 'проще и дешевле' };
+let me = null, D = {}, pane = '', ways = {}, mailTo = '', kidCode = null, busy = false;
+const date = d => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+const field = (id, label, extra = '', val = '') => `<label class="fld" for="${id}">${label}</label><input id="${id}" value="${esc(val)}" ${extra}>`;
+const val = id => $('#' + id)?.value.trim() || '';
+const nothing = (h, p, b = '') => `<div class="empty">${ic('robot')}<b>${h}</b><p>${p}</p>${b}</div>`;
+const pic = p => `<div class="pic lg">${p ? `<img src="${esc(p)}" alt="">` : ''}</div>`;
+const steps = o => `<ol class="track" aria-label="Шаг ${o.step} из 8">${STEPS.map((s, i) => `<li class="${i + 1 < o.step || o.step === 8 ? 'done' : i + 1 === o.step ? 'now' : ''}"><span>${s}</span></li>`).join('')}</ol><p class="where"><b>${STEPS[o.step - 1]}</b>, шаг ${o.step} из 8</p>`;
+
+/* ---------- вход ---------- */
+const G = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.500 12.200c0-.7-.1-1.400-.2-2.100H12v4h5.900a5 5 0 0 1-2.200 3.300v2.700h3.500c2.100-1.900 3.300-4.700 3.300-7.900z"/><path fill="#34A853" d="M12 23c2.900 0 5.400-1 7.200-2.700l-3.500-2.700c-1 .7-2.200 1-3.700 1-2.900 0-5.300-1.900-6.200-4.500H2.200v2.800A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.800 14.100a6.600 6.600 0 0 1 0-4.200V7.100H2.200a11 11 0 0 0 0 9.800z"/><path fill="#EA4335" d="M12 5.400c1.600 0 3 .6 4.200 1.600l3.100-3.100A11 11 0 0 0 2.200 7.100l3.600 2.800C6.700 7.300 9.100 5.400 12 5.400z"/></svg>';
+const T = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#2AABEE"/><path fill="#fff" d="m5.500 11.800 11-4.300c.500-.2 1 .1.800.9l-1.900 8.800c-.1.600-.500.800-1 .500l-2.900-2.100-1.400 1.300c-.2.200-.3.300-.6.300l.2-2.900 5.300-4.800c.2-.2 0-.3-.3-.1l-6.500 4.100-2.800-.9c-.6-.2-.6-.600.1-.8z"/></svg>';
+const A = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.400 12.700c0-2.400 2-3.500 2-3.600a4.400 4.400 0 0 0-3.400-1.800c-1.500-.2-2.800.8-3.500.8s-1.900-.8-3-.8a4.600 4.600 0 0 0-3.900 2.300c-1.700 2.900-.4 7.200 1.200 9.500.8 1.200 1.700 2.500 3 2.400 1.200 0 1.700-.8 3.100-.8s1.900.8 3.100.7c1.300 0 2.100-1.100 2.900-2.300.9-1.300 1.300-2.600 1.300-2.600s-2.700-1.100-2.800-3.800zM14.100 5.700c.600-.8 1.100-1.900 1-3-1 0-2.100.6-2.800 1.400-.6.700-1.100 1.800-1 2.900 1.100.1 2.200-.5 2.800-1.300z"/></svg>';
+function enter() {
+  const b = [['google', ways.google, G, 'Войти через Google'], ['custom:telegram', NET.telegram, T, 'Войти через Telegram'], ['apple', ways.apple, A, 'Войти через Apple']].filter(x => x[1]);
+  const mail = NET.mail && ways.email;
+  return `<main class="enter-box"><a class="logo" href="../">${logo()}</a><h1>Вход для родителя</h1><p class="lead">Регистрируется взрослый. Ребёнку почта и телефон не нужны, он входит по коду из вашего кабинета.</p>
+  ${b.length ? `<div class="ways">${b.map(([p, , i, n]) => `<button class="ghost" data-way="${p}">${i}${n}</button>`).join('')}</div>` : ''}
+  ${mail ? `${b.length ? '<p class="or">или по почте</p>' : ''}${mailTo ? `<form id="f-code"><p>Мы отправили письмо на <b>${esc(mailTo)}</b>. Введите код из него.</p>${field('code', 'Код из письма', 'inputmode="numeric" autocomplete="one-time-code" maxlength="10" required')}<button class="go">Войти</button><button type="button" class="link" data-do="othermail">Другая почта</button></form>` : `<form id="f-mail">${field('mail', 'Почта', 'type="email" autocomplete="email" required maxlength="120"')}<button class="${b.length ? 'ghost' : 'go'}">Получить код</button></form>`}` : ''}
+  ${!b.length && !mail ? '<div class="box"><h2>Регистрация скоро откроется</h2><p>Пока можно придумывать роботов в Студии, вход для этого не нужен.</p></div>' : ''}
+  <p class="err" id="err" role="alert"></p><p class="dim">Ребёнок с кодом? <a href="../studio/#parent">Открыть Студию</a></p><p class="dim"><a href="../privacy/">Что мы храним и зачем</a></p></main>`;
+}
+const welcome = () => `<main class="enter-box"><a class="logo" href="../">${logo()}</a><h1>Последний шаг</h1><p class="lead">Нужно согласие взрослого, без него мы ничего не сохраняем.</p>
+  <form id="f-me">${field('me-name', 'Как к вам обращаться', 'maxlength="80" autocomplete="given-name"', me.user_metadata?.full_name || me.user_metadata?.name || '')}
+  <label class="tg"><input type="checkbox" id="me-ok" required><span><b>Я взрослый и отвечаю за ребёнка</b>Согласен на хранение данных моей семьи так, как описано на странице <a href="../privacy/" target="_blank">«Что мы храним»</a></span></label><button class="go">Открыть кабинет</button></form><p class="err" id="err" role="alert"></p><button class="link" data-do="out">Выйти</button></main>`;
+
+/* ---------- семья ---------- */
+function orderCard(o) {
+  const until = o.price_until && new Date(o.price_until) >= new Date(new Date().toDateString());
+  let b;
+  if (o.stop) b = `<p class="stopline">Заказ остановлен: ${esc(o.stop)}</p><p class="dim">Робот остался в Студии. Его можно изменить и отправить снова.</p>`;
+  else if (o.step === 1) b = `<h3>Ребёнок переделывает робота</h3><p>Вы попросили: ${ASK[o.ask] || 'дешевле'}. Когда он отправит новый вариант, мы пересчитаем цену.</p>`;
+  else if (o.step < 4) b = `<h3>${o.step === 2 ? 'Проверяем робота' : 'Считаем точную цену'}</h3><p>Предварительно около ${sum(o.est)}. Точная цена и срок появятся здесь, потом решаете вы.</p><button class="link" data-act="refuse" data-no="${o.no}">Не заказывать</button>`;
+  else if (o.step === 4 && !o.approved_at) b = pane === 'ok' + o.no ? `<h3>Куда привезти</h3><form data-form="approve" data-no="${o.no}">${field('ap-phone', 'Телефон для доставки', 'type="tel" autocomplete="tel" required maxlength="30"', D.me.phone)}${field('ap-addr', 'Адрес', 'autocomplete="street-address" required maxlength="300"')}<p class="dim">Деньги сейчас не списываются. Координатор свяжется с вами и договорится об оплате, только потом начнём делать детали.</p><div class="acts"><button class="go">Одобрить за ${sum(o.price)}</button><button type="button" class="ghost" data-pane="">Назад</button></div></form>`
+    : pane === 'ch' + o.no ? `<h3>Что изменить?</h3><div class="opts">${[['card', 'Корпус из картона', 'вырезаете сами по нашему чертежу'], ['pickup', 'Забрать самим', 'без доставки'], ['other', 'Проще робот', 'ребёнок сам решит, что убрать']].map(([k, n, p]) => `<button data-act="cheap" data-a="${k}" data-no="${o.no}"><b>${n}</b><span>${p}</span></button>`).join('')}</div><button class="link" data-pane="">Назад</button>`
+      : `<p class="big">${sum(o.price)}</p><p class="dim">Одна цена за весь набор. ${o.days ? 'Срок: ' + esc(o.days) + '. ' : ''}${until ? 'Держится до ' + date(o.price_until) + '.' : 'Срок цены вышел, координатор её обновит.'}</p><div class="acts">${until ? `<button class="go" data-pane="ok${o.no}">Одобрить</button>` : ''}<button class="ghost" data-pane="ch${o.no}">Попросить дешевле</button><button class="link" data-act="refuse" data-no="${o.no}">Не заказывать</button></div>`;
+  else if (o.step === 4) b = `<h3>Вы одобрили ${sum(o.price)}</h3><p>Координатор позвонит по номеру ${esc(o.phone)} и договорится об оплате. До оплаты ничего не делаем.</p>`;
+  else if (o.step === 7) b = `<h3>Коробка едет к вам</h3><button class="go" data-act="arrive" data-no="${o.no}">Коробка дома</button>`;
+  else if (o.step === 8) b = `<h3>Можно собирать</h3><p>Шаги сборки открыты в Студии.</p><a class="ghost" href="../studio/#build">Открыть Студию</a>`;
+  else b = `<h3>${STEPS[o.step - 1]}</h3><p>Оплачено ${sum(o.price)}. ${o.days ? 'Срок: ' + esc(o.days) + '.' : ''}</p>`;
+  return `<article class="case">${pic(o.pic)}<div><h2>${esc(o.name)}</h2><p class="dim">Заказ ${o.no}${o.nick ? ', придумал ' + esc(o.nick) : ''}</p>${o.idea ? `<p class="idea">«${esc(o.idea)}»</p>` : ''}<div class="act">${b}</div>${o.stop ? '' : steps(o)}</div></article>`;
+}
+const V = {
+  orders: ['box', 'Заказы', () => `<h1>${D.orders.some(o => o.step === 4 && !o.approved_at && !o.stop) ? 'Робот ждёт вашего решения' : 'Заказы'}</h1>${D.orders.length ? `<div class="list">${D.orders.map(orderCard).join('')}</div>` : nothing('Заказов пока нет', D.kids.length ? 'Когда ребёнок нажмёт в Студии «Спросить родителя», робот появится здесь.' : 'Сначала добавьте ребёнка и дайте ему код для Студии.', D.kids.length ? '<p class="acts" style="justify-content:center"><a class="go" href="../studio/">Открыть Студию</a></p>' : '<p class="acts" style="justify-content:center"><a class="go" href="#kids">Добавить ребёнка</a></p>')}`],
+  kids: ['kid', 'Дети', () => `<h1>Дети</h1><p class="lead">Нужны только ник и класс. Фамилию и телефон ребёнка не спрашиваем.</p><div class="g2">${D.kids.map(k => { const n = D.devices.filter(d => d.kid_id === k.id).length, r = D.robots.filter(x => x.kid_id === k.id);
+    return `<section class="box kidrow"><h2>${esc(k.nick)}${k.grade ? `, ${k.grade} класс` : ''}</h2><p class="dim">Роботов: ${r.length}. Устройств со входом: ${n}</p>${kidCode?.id === k.id ? `<p>Откройте Студию на устройстве ребёнка, шаг «Заказ», и введите код:</p><p class="code">${kidCode.code.slice(0, 4)}-${kidCode.code.slice(4)}</p><p class="dim">Действует 30 минут и только один раз.</p>` : ''}
+      ${pane === 'del' + k.id ? `<p class="stopline">Удалить профиль и всех его роботов? Вернуть будет нельзя.</p><div class="acts"><button class="ghost" data-do="delkid" data-id="${k.id}">Удалить</button><button class="link" data-pane="">Оставить</button></div>` : `<div class="acts"><button class="go" data-do="code" data-id="${k.id}">Код для входа</button>${n ? `<button class="ghost" data-do="drop" data-id="${k.id}">Выйти на всех устройствах</button>` : ''}<button class="link" data-pane="del${k.id}">Удалить</button></div>`}</section>`; }).join('')}
+    <form class="box" id="f-kid"><h2>Добавить ребёнка</h2>${field('kid-nick', 'Ник, не настоящее имя', 'required minlength="2" maxlength="24" autocomplete="off"')}<label class="fld" for="kid-grade">Класс</label><select id="kid-grade"><option value="">Не указывать</option>${Array.from({ length: 11 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select><button class="go">Добавить</button></form></div>`],
+  data: ['lock', 'Данные', () => `<h1>Данные и согласие</h1><div class="g2"><form class="box" id="f-me2"><h2>О вас</h2>${field('me-name', 'Как к вам обращаться', 'maxlength="80"', D.me.name)}${field('me-phone', 'Телефон для доставки, если хотите', 'type="tel" maxlength="30"', D.me.phone)}<button class="go">Сохранить</button></form>
+    <section class="box"><h2>Согласие</h2><p>Дано ${date(D.me.consent_at)}. <a href="../privacy/">Что мы храним и зачем</a></p>${pane === 'bye' ? `<p class="stopline">Удалим кабинет, детей, роботов и неоплаченные заказы. Вернуть будет нельзя. От оплаченных заказов останутся только номер, модель и сумма, без имён и адреса.</p><div class="acts"><button class="ghost" data-do="bye">Удалить всё</button><button class="link" data-pane="">Не удалять</button></div>` : '<button class="ghost" data-pane="bye">Забрать согласие и удалить данные</button>'}</section></div>`],
+};
+async function loadAll() {
+  const s = net.sb(), q = (t, o = 'created_at') => net.rows(s.from(t).select('*').order(o));
+  const [p, kids, devices, robots, orders, staff] = await Promise.all([net.rows(s.from('profiles').select('*').eq('id', me.id)), q('kids'), q('kid_devices', 'added_at'), net.rows(s.from('robots').select('id,kid_id,name')), net.rows(s.from('orders').select('*').eq('parent', me.id).order('no', { ascending: false })), net.rows(s.from('staff').select('role').eq('user_id', me.id))]);
+  D = { ...D, me: p[0], kids, devices, robots, orders, roles: staff.map(x => x.role) };
+  if (D.roles.length && !window.PULT) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'pult.js?12251336'; e.onload = ok; e.onerror = no; document.head.append(e); });
+  if (D.roles.length) await PULT.load();
+}
+function draw() {
+  if (!me) { root.innerHTML = enter(); return; }
+  if (!D.me?.consent_at) { root.innerHTML = welcome(); return; }
+  const all = D.roles.length ? { ...V, ...PULT.views() } : V; let v = location.hash.slice(1).split('?')[0]; if (!all[v]) v = D.roles.length && !D.orders.length ? 'team' : 'orders';
+  const y = scrollY, need = { orders: D.orders.filter(o => o.step === 4 && !o.approved_at && !o.stop).length, ...(D.roles.length ? PULT.need() : {}) };
+  root.innerHTML = `<div class="cab"><header class="cabtop"><a class="logo" href="../">${logo()}</a><span class="who">${esc(D.me.name || me.email || '')}</span><button class="exit" data-do="out">Выйти</button></header><nav class="rail" aria-label="Разделы кабинета">${Object.entries(all).map(([h, [i, n]]) => `<a href="#${h}"${h === v ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${need[h] ? `<i>${need[h]}</i>` : ''}</a>`).join('')}</nav><main class="desk">${all[v][2]()}<p class="err" id="err" role="alert"></p></main></div>`;
+  scrollTo(0, y);
+}
+async function run(f, done) { // одно действие за раз, ошибка видна рядом
+  if (busy) return; busy = true; document.body.style.cursor = 'progress'; const e = $('#err'); if (e) e.textContent = '';
+  try { await f(); if (me) await loadAll(); draw(); if (done) toast(done); } catch (x) { const e = $('#err'), m = net.human(x); if (e) { e.textContent = m; e.scrollIntoView({ block: 'nearest' }); } else toast(m); } finally { busy = false; document.body.style.cursor = ''; }
+}
+addEventListener('hashchange', () => { pane = ''; kidCode = null; draw(); });
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset, no = +d.no;
+  if (d.way) return run(async () => { const r = await net.sb().auth.signInWithOAuth({ provider: d.way, options: { redirectTo: location.origin + location.pathname } }); if (r.error) throw r.error; });
+  if ('pane' in d) { pane = d.pane; return draw(); }
+  if (d.act) return run(() => net.rpc('family_act', { p_no: no, p_act: d.act, p_a: d.a || '', p_b: '' }).then(() => { pane = ''; }), { refuse: 'Хорошо, не заказываем.', cheap: 'Ребёнок увидит просьбу в Студии.', arrive: 'Отлично! Можно собирать.' }[d.act]);
+  if (d.do === 'out') return run(async () => { await net.sb().auth.signOut({ scope: 'local' }); me = null; D = {}; history.replaceState(null, '', location.pathname); });
+  if (d.do === 'othermail') { mailTo = ''; return draw(); }
+  if (d.do === 'code') return run(async () => { kidCode = { id: d.id, code: await net.rpc('kid_code', { p_id: d.id }) }; });
+  if (d.do === 'drop') return run(() => net.rpc('drop_devices', { p_id: d.id }), 'Ребёнку понадобится новый код.');
+  if (d.do === 'delkid') return run(() => net.rpc('delete_kid', { p_id: d.id }).then(() => { pane = ''; }), 'Профиль удалён.');
+  if (d.do === 'bye') return run(async () => { await net.rpc('delete_me'); await net.sb().auth.signOut({ scope: 'local' }); me = null; D = {}; }, 'Всё удалено.');
+  window.PULT?.click?.(d);
+});
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, a = net.sb().auth, saveMe = c => net.rpc('save_me', { p_name: val('me-name'), p_phone: val('me-phone'), p_consent: c });
+  if (f.id === 'f-mail') run(async () => { const m = val('mail'), r = await a.signInWithOtp({ email: m, options: { emailRedirectTo: location.origin + location.pathname } }); if (r.error) throw r.error; mailTo = m; });
+  if (f.id === 'f-code') run(async () => { const r = await a.verifyOtp({ email: mailTo, token: val('code'), type: 'email' }); if (r.error) throw r.error; me = r.data.user; mailTo = ''; });
+  if (f.id === 'f-me') run(async () => { await saveMe(CONSENT); history.replaceState(null, '', '#kids'); });
+  if (f.id === 'f-me2') run(() => saveMe(''), 'Сохранено.');
+  if (f.id === 'f-kid') run(() => net.rpc('save_kid', { p_id: null, p_nick: val('kid-nick'), p_grade: +val('kid-grade') || null }), 'Добавлено. Теперь дайте ребёнку код.');
+  if (f.dataset.form === 'approve') run(() => net.rpc('family_act', { p_no: +f.dataset.no, p_act: 'approve', p_a: val('ap-phone'), p_b: val('ap-addr') }).then(() => { pane = ''; }), 'Одобрено. Координатор свяжется с вами.');
+  window.PULT?.submit?.(f);
+});
+(async () => {
+  const bad = new URLSearchParams(location.search).get('error_description');
+  try { ways = (await (await fetch(NET.url + '/auth/v1/settings', { headers: { apikey: NET.key } })).json()).external || {}; } catch {}
+  try { me = await net.user(); if (me?.is_anonymous) me = null; if (me) await loadAll(); } catch (x) { me = null; draw(); $('#err').textContent = net.human(x); return; }
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  draw(); if (bad) $('#err').textContent = 'Войти не получилось. Попробуйте ещё раз или другим способом.';
+  const owner = /^#owner=(.+)/.exec(location.hash); if (owner && me) run(async () => { await net.rpc('claim_owner', { p_code: owner[1] }); history.replaceState(null, '', '#team'); }, 'Теперь вы владелец.');
+  setInterval(() => { if (me && D.me && !busy && !pane && !document.hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) loadAll().then(draw, () => {}); }, 45000);
+})();

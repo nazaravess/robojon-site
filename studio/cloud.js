@@ -1,0 +1,84 @@
+// Студия и сервер: ребёнок входит по коду родителя, роботы хранятся в семье, запрос уходит родителю.
+// Без входа Студия работает как раньше, всё остаётся на устройстве.
+window.Cloud = (() => {
+  const WHO = 'robojon-who', SYN = 'robojon-sync', LOCAL = ['chat', 'ask', 'options', 'order', 'track', 'step', 'tab', 'mode'];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  let app, kc, c = null, who = null, open = false, kids = null, orders = [], demo = false, err = '', busy = false, syncing = false, last = 0;
+  const kid = () => kc ||= supabase.createClient(NET.url, NET.key, { auth: { storageKey: 'robojon-kid', detectSessionInUrl: false } });
+  const ok = r => { if (r.error) throw r.error; return r.data; }, rpc = async (n, a) => ok(await c.rpc(n, a));
+  const clean = d => { const x = { ...d }; for (const k of LOCAL) delete x[k]; return x; };
+  const canon = x => Array.isArray(x) ? '[' + x.map(canon) + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).sort().map(k => k + ':' + canon(x[k])) + '}' : JSON.stringify(x); // база переставляет поля
+  const mark = d => canon(JSON.parse(JSON.stringify(clean(d))));
+  const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
+  const redraw = () => { if (app.view() === 'parent' || app.view() === 'home') app.draw(true); };
+  const small = src => new Promise(done => { const i = new Image(); i.onload = () => { const k = document.createElement('canvas'), z = 420 / Math.max(i.width, i.height); k.width = i.width * z; k.height = i.height * z; const g = k.getContext('2d'); g.fillStyle = '#3b3f43'; g.fillRect(0, 0, k.width, k.height); g.drawImage(i, 0, 0, k.width, k.height); const u = [0.85, 0.6, 0.3].map(q => k.toDataURL('image/jpeg', q)).find(u => u.length < 90000); done(u || null); }; i.onerror = () => done(null); i.src = src; });
+
+  async function push(p, syn) { const m = mark(p.d); await rpc('save_robot', { p_kid: who.kid, p_local: p.id, p_name: p.d.name || 'Робот', p_d: clean(p.d), p_pic: await small(app.pic(p.d)) }); syn[p.id] = m; put(SYN, syn); }
+  const drop = async id => { if (await rpc('delete_robot', { p_kid: who.kid, p_local: id }) === false) { last = 0; app.forget(); app.say('Этот робот в заказе', 'Удалить его нельзя, он сейчас вернётся в список.', 'bad'); } };
+  const statusOf = o => !o ? 'none' : o.stopped ? 'no' : o.step === 1 ? 'none' : o.approved ? 'ok' : 'sent';
+  function status() { // состояние заказа всегда берём с сервера
+    let ch = false; for (const p of app.store.list) { const o = orders.find(o => o.local_id === p.id), st = statusOf(o), tr = Math.max(0, Math.min(4, (o?.step || 4) - 4));
+      for (const d of p.id === app.store.cur ? [p.d, app.S] : [p.d]) if (d.order !== st || (d.track | 0) !== tr) { d.order = st; d.track = tr; ch = true; } } return ch; }
+  async function sync(pull) {
+    if (!who || syncing) return; syncing = true;
+    try {
+      app.save(); const syn = read(SYN) || {}, L = app.store.list; let changed = false;
+      if (pull) {
+        const q = c.from('robots').select('local_id,d'), rows = ok(await (who.kid ? q.eq('kid_id', who.kid) : q)), far = new Map(rows.map(r => [r.local_id, r.d]));
+        for (const [id, d] of far) { const p = L.find(p => p.id === id);
+          if (!p) { if (syn[id]) { await drop(id); delete syn[id]; } else { L.push({ id, d: { ...d, made: true } }); syn[id] = mark({ ...d, made: true }); changed = true; } }
+          else if (!syn[id] && mark(p.d) !== mark(d)) { const n = app.newId() + L.length; if (app.store.cur === id) app.store.cur = n; p.id = n; L.push({ id, d: { ...d, made: true } }); syn[id] = mark({ ...d, made: true }); changed = true; } // два разных робота под одним номером: оставляем оба
+          else if (mark(p.d) === syn[id] && mark(d) !== syn[id]) { p.d = { ...p.d, ...d }; syn[id] = mark(p.d); if (id === app.store.cur) app.reopen(p.d, id); changed = true; } }
+        for (const p of [...L]) if (syn[p.id] && !far.has(p.id)) { if (mark(p.d) === syn[p.id] && p.id !== app.store.cur) { L.splice(L.indexOf(p), 1); changed = true; } delete syn[p.id]; }
+        orders = await rpc('kid_orders'); changed = status() || changed; last = Date.now();
+      } else for (const id of Object.keys(syn)) if (!L.some(p => p.id === id)) { await drop(id); delete syn[id]; }
+      put(SYN, syn); app.keep();
+      for (const p of [...L]) if (p.d.made && mark(p.d) !== syn[p.id]) await push(p, syn);
+      if (changed && !typing()) redraw();
+    } finally { syncing = false; }
+  }
+  function adopt(w) { // сменился ребёнок: сохранённых чужих роботов убираем с экрана, несохранённых не трогаем
+    const was = read(WHO); if (was && was.key !== w.key) { const syn = read(SYN) || {}; app.store.list.splice(0, 1e9, ...app.store.list.filter(p => mark(p.d) !== syn[p.id])); put(SYN, null); if (!app.store.list.some(p => p.id === app.store.cur)) app.blank(); app.keep(); }
+    who = w; demo = false; put(WHO, w); }
+  async function find() {
+    const s = (await kid().auth.getSession()).data.session;
+    if (s) { const r = ok(await kid().from('kids').select('id,nick')); if (r[0]) { c = kid(); return adopt({ key: r[0].id, kid: r[0].id, nick: r[0].nick, own: true }); } await kid().auth.signOut({ scope: 'local' }); }
+    const u = await net.user(); if (!u) return; kids = ok(await net.sb().from('kids').select('id,nick').eq('parent', u.id).order('created_at'));
+    const w = read(WHO), k = w && kids.find(k => k.id === w.key); if (k) { c = net.sb(); adopt({ key: k.id, kid: k.id, nick: k.nick }); }
+  }
+  async function act(f) { if (busy) return; busy = true; err = ''; try { await f(); } catch (e) { err = net.human(e); } busy = false; app.draw(true); if (err) document.getElementById('cl-err')?.scrollIntoView({ block: 'nearest' }); }
+  const errline = () => `<p id="cl-err" role="alert" style="color:var(--bad)">${esc(err)}</p>`;
+  const send = () => { location.hash = 'parent'; act(async () => { const { S, store } = app; S.made = true; app.save(); await sync(false); const id = store.cur;
+    const idea = (S.chat.find(m => m.who === 'me')?.text || '').slice(0, 400); await rpc('send_order', { p_kid: who.kid, p_local: id, p_idea: idea, p_est: Math.round(app.est().total) }); orders = await rpc('kid_orders'); status(); app.keep(); }); };
+
+  function panel() {
+    if (!open || demo) return ''; const { S, store } = app, n = esc(S.name || 'Робот');
+    if (!who) return `<div class="col"><h2>Спросить родителя</h2>${kids?.length ? `<p>Родитель уже вошёл на этом устройстве. Кто придумал робота?</p><div class="act">${kids.map(k => `<button class="ghost" data-cl="pick" data-id="${k.id}">${esc(k.nick)}</button>`).join('')}</div>` : kids ? '<p>Родитель уже вошёл. Осталось добавить ребёнка в кабинете.</p><div class="act"><a class="go" href="../kabinet/#kids">Открыть кабинет</a></div>'
+      : `<p>Попроси у родителя код из кабинета и введи его здесь. Почта и телефон тебе не нужны.</p><form id="cl-code"><input id="cl-in" aria-label="Код от родителя" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" maxlength="12" required style="width:100%;min-height:52px;font-size:22px;text-align:center;letter-spacing:.1em"><div class="act"><button class="go" ${busy ? 'disabled' : ''}>Войти по коду</button></div></form><p class="note">Кода нет? Родитель получит его за минуту: <a href="../kabinet/">robojon.com/kabinet</a></p>`}${errline()}<button class="ghost" data-cl="demo">Посмотреть пример</button></div>`;
+    const o = orders.find(o => o.local_id === store.cur), me = `<p class="note">Ты вошёл как ${esc(who.nick)}. <button class="ghost" data-cl="out">Выйти</button></p>`, img = `<img class="shot" alt="Робот ${n}" src="${app.photo(null, 720, 540)}">`;
+    const ask = `<div class="act"><button class="go" data-cl="send" ${busy || app.R().S.slowTips ? 'disabled' : ''}>${busy ? 'Отправляю…' : 'Отправить родителю'}</button></div>`;
+    let b;
+    if (o && !o.stopped && (S.order === 'sent' || S.order === 'ok')) {
+      const t = o.approved ? [['Родитель одобрил!', 'Координатор договаривается с ним об оплате.'], ['Детали делают', 'Лазер режет фанеру, принтер печатает пластик.'], ['Собираем коробку', 'Склад меряет детали и кладёт всё в набор.'], ['Коробка в пути', 'Скоро будет у тебя.'], ['Коробка дома!', 'Можно собирать.']][S.track] : o.step === 4 ? ['Цена у родителя', 'Точная цена готова, теперь решает родитель.'] : ['Запрос отправлен', o.step === 2 ? 'Мы проверяем, что робот безопасный и прочный.' : 'Мы считаем точную цену.'];
+      b = `<h2>${t[0]}</h2><p>${t[1]}</p>${img}<p class="note">Заказ ${o.no}. ${o.approved ? 'Если поменяешь детали, получится новый робот, а этот останется как есть.' : 'Менять робота можно. Потом отправь его ещё раз.'}</p><div class="act"><a class="go" href="${o.step === 8 ? '#build' : '#ride'}">${o.step === 8 ? 'Собирать' : 'Писать программу'}</a></div>`;
+    } else b = `<h2>${o?.stopped ? 'Пока не заказываем' : o?.step === 1 ? 'Родитель просит изменить' : o ? 'Робот изменился' : 'Показать робота родителю?'}</h2><p>${o?.stopped ? 'Робот остался у тебя. Измени его и отправь снова, если хочешь.' : o?.step === 1 ? ({ card: 'Сделай корпус из картона: его можно вырезать дома.', pickup: 'Родитель хочет забрать набор сам.', other: 'Нужен робот проще и дешевле. Попробуй обычные колёса или меньше деталей.' }[o.ask] || 'Нужен робот дешевле.') : 'Родитель увидит картинку, описание и цену. Без его согласия мы ничего не делаем.'}</p>${img}${ask}`;
+    return `<div class="col">${b}${errline()}${me}</div>`;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-cl]'), k = b?.dataset.cl; if (!k) return;
+    if (k === 'demo') { demo = true; if (app.S.order === 'none') app.S.order = 'sent'; app.draw(); }
+    if (k === 'send') send();
+    if (k === 'pick') act(async () => { const x = kids.find(x => x.id === b.dataset.id); c = net.sb(); adopt({ key: x.id, kid: x.id, nick: x.nick }); await sync(true); });
+    if (k === 'out') act(async () => { await sync(false); if (who.own) await kid().auth.signOut({ scope: 'local' }); app.store.list.length = 0; put(SYN, null); put(WHO, null); who = null; orders = []; app.blank(); app.keep(); await find(); });
+  });
+  document.addEventListener('submit', e => { if (e.target.id !== 'cl-code') return; e.preventDefault(); const code = document.getElementById('cl-in').value; act(async () => {
+    if (!(await kid().auth.getSession()).data.session) ok(await kid().auth.signInAnonymously()); c = kid(); await rpc('join_kid', { p_code: code }); await find(); await sync(true); }); });
+  return {
+    on: () => open && !demo, linked: () => !!who, send() { who ? send() : (location.hash = 'parent'); }, panel,
+    async attach(a) { app = a; let x; try { x = (await (await fetch(NET.url + '/auth/v1/settings', { headers: { apikey: NET.key } })).json()).external; } catch { return; }
+      if (!x?.anonymous_users) return; open = true; const quiet = f => f.catch(() => {});
+      if (app.S.order === 'sent' && !read(WHO)) app.S.order = 'none';
+      await quiet(find().then(() => sync(true))); redraw();
+      setInterval(() => { if (who && !document.hidden && !busy) quiet(sync(Date.now() - last > (app.view() === 'parent' ? 20000 : 120000))); }, 5000); },
+  };
+})();
