@@ -5,3 +5,4 @@
 .case .act{margin-top:14px}.case .acts input{flex:1 1 150px}.tags{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 20px}.tags button{min-height:44px;padding:0 15px;border-radius:8px;border:1px solid #555c61;background:none}.tags [aria-pressed=true]{border-color:var(--acc);color:var(--acc)}.stopline{color:var(--bad)}
 @media(max-width:899px){.track{grid-template-columns:repeat(8,1fr)}.track span{display:none}.where{display:block;margin-top:10px}.case{grid-template-columns:1fr}}
 @media(max-width:899px){.cabtop .exit{display:inline}.case .pic.lg{height:240px}.case .pic.lg img{height:230px;object-fit:contain}}
+.entertop{display:flex;align-items:center;justify-content:space-between}.enter-box .langs,.box .langs{margin:0}.box .langs button{min-width:52px;border:1px solid var(--line)}
