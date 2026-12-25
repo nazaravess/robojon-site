@@ -15,7 +15,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disa
 .logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-size:20px;min-height:44px}.logo b{font-weight:700}.mark{width:34px;height:26px;flex:none}
 .top nav{display:flex;gap:2px;margin-left:auto}.top nav a{padding:10px 11px;text-decoration:none;font-size:15px;color:var(--dim);white-space:nowrap}.top nav a:hover,.top nav [aria-current]{color:var(--ink)}
 .langs{display:flex}.langs button{background:none;border:0;min-width:40px;min-height:44px;color:var(--dim);font-size:14px}.langs [aria-pressed=true]{color:var(--acc);font-weight:600}.enter{min-height:44px;padding:0 18px}.burger{display:none;width:44px;height:44px;place-items:center;background:none;border:0}
-footer{padding:44px max(5vw,16px) 56px;border-top:1px solid var(--line)}footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px}footer p{color:var(--dim);margin-top:12px;max-width:40ch}footer nav{display:grid;align-content:start}footer nav a{padding:8px 0;text-decoration:none;color:var(--dim)}footer a:hover{color:var(--ink)}
+footer{padding:44px max(5vw,16px) 56px;border-top:1px solid var(--line)}footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px}footer p{color:var(--dim);margin-top:12px;max-width:40ch}footer nav{display:grid;align-content:start}footer nav a{padding:8px 0;text-decoration:none;color:var(--dim)}footer a:hover{color:var(--ink)}footer .support{margin-top:32px;padding-top:28px;border-top:1px solid var(--line);grid-template-columns:auto auto;justify-content:space-between;align-items:center}footer .support p{margin:0;max-width:34ch}.support img{display:block;width:300px;max-width:100%;height:auto}
 
 /* история с 3D */
 .story{position:relative;background:linear-gradient(#43474b,#2b2e31 60%,#1d1f21)}
@@ -85,9 +85,10 @@ form{display:grid;gap:12px}label,legend{font-size:15px}input:not([type=checkbox]
  .ch,.ch.hero{min-height:0;padding:24px max(5vw,16px) 32px}.ch:not(.hero){min-height:44svh;padding-block:20px;border-top:1px solid var(--line)}.ch:last-child{min-height:52svh}.txt{width:auto;max-width:600px}#tags span{font-size:13px;padding:1px 8px}
 }
 @media(max-width:640px){
- body{font-size:16px}.bots,.doors,.cols,.cols.three,.split{grid-template-columns:1fr}footer .wrap{grid-template-columns:1fr 1fr}footer .wrap>div{grid-column:span 2}.steps{grid-template-columns:1fr;grid-auto-flow:row;grid-template-rows:none}.enter{padding:0 14px}
+ body{font-size:16px}.bots,.doors,.cols,.cols.three,.split{grid-template-columns:1fr}footer .wrap{grid-template-columns:1fr 1fr}footer .wrap>div{grid-column:span 2}footer .support{grid-template-columns:1fr;justify-content:start;gap:18px}.steps{grid-template-columns:1fr;grid-auto-flow:row;grid-template-rows:none}.enter{padding:0 11px;white-space:nowrap}.langs button{min-width:32px;padding:0}.top{gap:6px}
  .cab{grid-template:auto 1fr/1fr}.cabtop{grid-column:1;gap:12px;padding:6px 16px}.cabtop .logo b,.sw span,.exit{display:none}.sw{flex:1;margin:0}.sw select{width:100%}.rail{position:fixed;z-index:6;inset:auto 0 0;height:auto;flex-direction:row;background:var(--bg);border:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}.rail a{flex:1;padding:9px 1px;font-size:13px}.rail span{letter-spacing:-.045em;white-space:nowrap}.desk{padding-top:12px}#toast{bottom:auto;top:68px;width:calc(100vw - 32px);justify-content:space-between}
  .info,.case>div:last-child{padding:18px}.case{grid-template-columns:1fr}.pic.lg img{max-height:200px}.class{grid-template-columns:1fr 1fr}.track li{font-size:0;padding:0}.where{display:block;margin-top:10px;font-size:15px;color:var(--dim)}.where b{color:var(--ink)}.job{grid-template-columns:110px 1fr}.draw img{max-width:90px}
  .sup li,.chk2 li{flex-wrap:wrap}.sup li>span:first-of-type,.chk2 li>span:first-of-type{flex:1 0 60%}.pipe li{grid-template-columns:1fr;gap:6px}.gauge{gap:8px}.gauge label{font-size:13px}.pic.xl{padding-bottom:110px}.info .acts .go,.info .acts .ghost{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:359px){.top .logo b{display:none}}

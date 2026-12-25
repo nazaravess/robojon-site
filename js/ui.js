@@ -1,12 +1,13 @@
 // Общее: язык, иконки, числа, память браузера.
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('robosite-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('robosite-' + k, JSON.stringify(v)); } catch {} } };
 let lang = mem.get('lang', 'ru');
-const t = (ru, uz) => lang === 'uz' ? uz : ru;
-const pick = a => Array.isArray(a) ? a[lang === 'uz' ? 1 : 0] : a;
+{ const q = new URLSearchParams(location.search).get('lang'); if (['ru', 'uz', 'en'].includes(q)) mem.set('lang', lang = q); } // ссылка вида robojon.com/?lang=en сразу открывает нужный язык
+const t = (ru, uz) => lang === 'uz' ? uz : lang === 'en' ? EN[ru] ?? ru : ru;
+const pick = a => Array.isArray(a) ? t(a[0], a[1]) : a;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = n => Math.round(n).toLocaleString('ru-RU').replace(/\s/g, '\u00a0');
+const num = n => Math.round(n).toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU').replace(/\s/g, '\u00a0');
 const sum = n => num(n) + '\u00a0' + t('сум', 'so‘m');
-const dec = n => String(n).replace('.', ',');
+const dec = n => lang === 'en' ? String(n) : String(n).replace('.', ',');
 const day = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }); };
 const P = {
   robot: '<rect x="3.5" y="8" width="17" height="8" rx="2"/><circle cx="9" cy="12" r="1.9"/><circle cx="15" cy="12" r="1.9"/><path d="M6 16v3M18 16v3M8 8V5h8v3"/>',
