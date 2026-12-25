@@ -20,7 +20,7 @@ function enter() {
   const mail = NET.mail && ways.email;
   return `<main class="enter-box"><a class="logo" href="../">${logo()}</a><h1>Вход для родителя</h1><p class="lead">Регистрируется взрослый. Ребёнку почта и телефон не нужны, он входит по коду из вашего кабинета.</p>
   ${b.length ? `<div class="ways">${b.map(([p, , i, n]) => `<button class="ghost" data-way="${p}">${i}${n}</button>`).join('')}</div>` : ''}
-  ${mail ? `${b.length ? '<p class="or">или по почте</p>' : ''}${mailTo ? `<form id="f-code"><p>Мы отправили письмо на <b>${esc(mailTo)}</b>. Введите код из него.</p>${field('code', 'Код из письма', 'inputmode="numeric" autocomplete="one-time-code" maxlength="10" required')}<button class="go">Войти</button><button type="button" class="link" data-do="othermail">Другая почта</button></form>` : `<form id="f-mail">${field('mail', 'Почта', 'type="email" autocomplete="email" required maxlength="120"')}<button class="${b.length ? 'ghost' : 'go'}">Получить код</button></form>`}` : ''}
+  ${mail ? `${b.length ? '<p class="or">или по почте</p>' : ''}${mailTo ? (NET.mailCode ? `<form id="f-code"><p>Мы отправили письмо на <b>${esc(mailTo)}</b>. Введите код из него.</p>${field('code', 'Код из письма', 'inputmode="numeric" autocomplete="one-time-code" maxlength="10" required')}<button class="go">Войти</button><button type="button" class="link" data-do="othermail">Другая почта</button></form>` : `<div class="box"><h2>Письмо отправлено</h2><p>Откройте почту <b>${esc(mailTo)}</b> на этом же устройстве и нажмите ссылку для входа. Она работает один раз.</p><button type="button" class="link" data-do="othermail">Другая почта</button></div>`) : `<form id="f-mail">${field('mail', 'Почта', 'type="email" autocomplete="email" required maxlength="120"')}<button class="${b.length ? 'ghost' : 'go'}">${NET.mailCode ? 'Получить код' : 'Получить письмо для входа'}</button></form>`}` : ''}
   ${!b.length && !mail ? '<div class="box"><h2>Регистрация скоро откроется</h2><p>Пока можно придумывать роботов в Студии, вход для этого не нужен.</p></div>' : ''}
   <p class="err" id="err" role="alert"></p><p class="dim">Ребёнок с кодом? <a href="../studio/#parent">Открыть Студию</a></p><p class="dim"><a href="../privacy/">Что мы храним и зачем</a></p></main>`;
 }
@@ -57,7 +57,7 @@ async function loadAll() {
   const s = net.sb(), q = (t, o = 'created_at') => net.rows(s.from(t).select('*').order(o));
   const [p, kids, devices, robots, orders, staff] = await Promise.all([net.rows(s.from('profiles').select('*').eq('id', me.id)), q('kids'), q('kid_devices', 'added_at'), net.rows(s.from('robots').select('id,kid_id,name')), net.rows(s.from('orders').select('*').eq('parent', me.id).order('no', { ascending: false })), net.rows(s.from('staff').select('role').eq('user_id', me.id))]);
   D = { ...D, me: p[0], kids, devices, robots, orders, roles: staff.map(x => x.role) };
-  if (D.roles.length && !window.PULT) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'pult.js?12251434'; e.onload = ok; e.onerror = no; document.head.append(e); });
+  if (D.roles.length && !window.PULT) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'pult.js?12251513'; e.onload = ok; e.onerror = no; document.head.append(e); });
   if (D.roles.length) await PULT.load();
 }
 function draw() {
@@ -95,11 +95,11 @@ document.addEventListener('submit', e => { e.preventDefault(); const f = e.targe
   window.PULT?.submit?.(f);
 });
 (async () => {
-  const bad = new URLSearchParams(location.search).get('error_description');
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1)), bad = q.get('error_description') || h.get('error_description'), link = q.has('code');
   try { ways = (await (await fetch(NET.url + '/auth/v1/settings', { headers: { apikey: NET.key } })).json()).external || {}; } catch {}
   try { me = await net.user(); if (me?.is_anonymous) me = null; if (me) await loadAll(); } catch (x) { me = null; draw(); $('#err').textContent = net.human(x); return; }
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
-  draw(); if (bad) $('#err').textContent = 'Войти не получилось. Попробуйте ещё раз или другим способом.';
+  draw(); if (link && !me && !bad) $('#err').textContent = 'Ссылка из письма уже использована или открыта в другом браузере. Запросите новое письмо здесь.'; if (bad) $('#err').textContent = 'Войти не получилось. Попробуйте ещё раз или другим способом.';
   const owner = /^#owner=(.+)/.exec(location.hash); if (owner && me) run(async () => { await net.rpc('claim_owner', { p_code: owner[1] }); history.replaceState(null, '', '#team'); }, 'Теперь вы владелец.');
   setInterval(() => { if (me && D.me && !busy && !pane && !document.hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) loadAll().then(draw, () => {}); }, 45000);
 })();
