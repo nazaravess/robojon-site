@@ -54,7 +54,7 @@ window.Cloud = (() => {
     try { a = await (await fetch(NET.url + '/functions/v1/core', { method: 'POST', signal, headers: { apikey: NET.key, authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ ...body, kid: who?.kid }) })).json(); } catch (e) { throw { code: 'net', note: NOTE.net }; }
     if (a.err) { if (a.err === 'off') { aiOff = true; mind(); } if (a.err === 'parent') { who.ai = false; mind(); } throw { code: a.err, note: NOTE[a.err] || NOTE.fail }; } return a;
   }
-  const brain = { label: 'Отвечает искусственный интеллект. Он может ошибаться.', core: (b, signal) => call({ ...b, chat: b.chat.slice(-14).map(m => ({ who: m.who, text: m.text })) }, signal) };
+  const brain = { label: 'Отвечает искусственный интеллект. Он может ошибаться.', core: (b, signal) => call({ ...b, chat: b.chat.slice(-14).map(m => ({ who: m.who, text: window.tr ? tr(m.text) : m.text })) }, signal) };
   const mind = () => app.setAI(who?.ai && !aiOff ? brain : null);
   const hint = () => !open ? '' : !who ? 'Понимаю только знакомые слова. С кодом от родителя (шаг «Заказ») отвечает ИИ.' : aiOff ? 'ИИ на сервере ещё не включён, понимаю только знакомые слова.' : !who.ai ? 'ИИ включает родитель в кабинете. Пока понимаю только знакомые слова.' : '';
   async function look() { const r = ok(await c.from('kids').select('ai_at').eq('id', who.kid)); if (r[0] && !!r[0].ai_at !== !!who.ai) { who.ai = !!r[0].ai_at; put(WHO, who); mind(); } }

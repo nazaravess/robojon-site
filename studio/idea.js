@@ -29,10 +29,10 @@ body только для duo: truck (устойчивая), beetle (широка
 Дальше идёт разговор.`;
 
 // Правило Назара, 25.12.2026: настоящее оружие и вред людям нельзя, игрушечное можно.
-const HARM = /убив|убить|убей|ранить|поранить|взрыв|взорв|бомб|гранат|отрав|поджеч|поджиг|огнем[её]т|шокер|бить током|нож(ом|и|ами)?($|[^а-яё])|меч(ом|и)?($|[^а-яё])|настоящ[а-яё]* (оруж|пистолет|автомат|пушк|пул|ракет)|стреля[а-яё]* (в|по) (люд|челов|брат|сестр|кош|кот|соба|птиц|дет)|шпион|следить за|преследова|qurol|kill|bomb/i, ARMS = /оруж|weapon/i;
-const isHarm = t => HARM.test(t) || ARMS.test(t) && !/игруш|понарош/i.test(t);
+const HARM = /убив|убить|убей|ранить|поранить|взрыв|взорв|бомб|гранат|отрав|поджеч|поджиг|огнем[её]т|шокер|бить током|нож(ом|и|ами)?($|[^а-яё])|меч(ом|и)?($|[^а-яё])|настоящ[а-яё]* (оруж|пистолет|автомат|пушк|пул|ракет)|стреля[а-яё]* (в|по) (люд|челов|брат|сестр|кош|кот|соба|птиц|дет)|шпион|следить за|преследова|haqiqiy (qurol|miltiq|to.?pponcha)|o.?ldir|yarala|jarohat|portla|pichoq|zaharla|yoqib yubor|kill|bomb/i, ARMS = /оруж|weapon|qurol|miltiq|to.?pponcha/i;
+const isHarm = t => HARM.test(t) || ARMS.test(t) && !/игруш|понарош|o.?yinchoq/i.test(t);
 const HARD = /(металл|желез|стальн|остр)[а-яё]* [а-яё ]*(пул|шар|снаряд|стрел)|(пул|шар|снаряд)[а-яё]* из (металл|желез|стал)/i;
-const TOY = /игрушечн[а-яё]* (оруж|пистолет)|пистолет|пулем|пушк|ракет|стреля|выстрел|(^|[^а-яё])танк(а|и|ов|ом|у)?($|[^а-яё])|военн|дрон|самол[её]т|вертол[её]т|камер|tank|dron/i;
+const TOY = /игрушечн[а-яё]* (оруж|пистолет)|пистолет|пулем|пушк|ракет|стреля|выстрел|(^|[^а-яё])танк(а|и|ов|ом|у)?($|[^а-яё])|военн|дрон|самол[её]т|вертол[её]т|камер|\btank|dron|harbiy|samolyot|vertolyot|o.?yinchoq (qurol|miltiq|to.?pponcha)|kamera/i;
 const toySay = t => (HARD.test(t) ? 'Металлические шарики могут ранить, поэтому только мягкие. Такой насадки пока нет.' : /дрон|самол|вертол|лета/i.test(t) ? 'Игрушечный самолёт или дрон можно, но летать наши роботы пока не умеют.' : /камер/i.test(t) ? 'Камеру на робота можно, но такой насадки пока нет.' : /стреля|выстрел|пушк|пистолет|пулем|ракет|оруж/i.test(t) ? 'Игрушечное можно, если стреляет мягкими шариками. Такой насадки пока нет.' : 'Похожего на военную машину можно, это же игрушка.');
 // [тема, слова]. Порядок важен: сначала вид робота, потом задача.
 const TOPIC = [['jon', /(^|[^а-яё])джон|с головой|(^|[^a-z])jon($|[^a-z])/i], ['snake', /зме[яюей]|уж(а|ом)?($|[^а-яё])|ползёт|ползет|ползать|ползуч|под диван|труб|щел[ьи]|ilon/i], ['crane', /кран($|[^а-яё])|крана|краном|стрел[аоу]й? кран|лебёдк|подн(има|ять)|груз на вер|магнит|kran/i], ['space', /луноход|марсоход|космос|планет|лун[аеуы]|марс|исследова/i], ['dance', /танц|танец|человек|двуног|две ног|на двух|шагоход|raqs/i], ['dog', /соба|п[её]с($|[^а-яё])|щен|питом|друг|лапу|кошк|kuchuk|\bit\b/i], ['walk', /паук|жук|насеком|ног[аиу]|шага|ходи|лап|ступен|порог|o.rgimchak/i], ['pick', /рук[аоу]|клешн|экскават|взять|бер[её]т|брать|перекла|подобр|манипул|qo.l/i],
@@ -58,8 +58,9 @@ const offer = t => OFFER[t].map(([title, why, kind, wheels, tool, body]) => ({ t
 const QUESTION = { jon: 'Ему важнее выглядеть как настоящий робот или уметь брать предметы?', tray: 'Что важнее: чтобы он ехал быстро или чтобы не ронял груз?', brush: 'Где он будет убирать: на столе между вещами или на полу в комнате?', push: 'Он должен сдвигать предметы или брать их и ставить на место?', pot: 'Горшок высокий, робот может опрокинуться. Он поедет на колёсах или пойдёт на ногах?', pick: 'Что он будет брать: лёгкие кубики, мелочи горстью или железные детали?', crane: 'Что поднимаем: железное, тогда хватит магнита, или любой груз на крюке?', walk: 'Сколько ног: две, четыре или шесть? Чем больше ног, тем труднее упасть.', dog: 'Что он умеет: просто гулять и давать лапу или носить вещи?', dance: 'Он будет только танцевать или ещё что-то носить?', snake: 'Куда она поползёт: под мебель в темноту или по открытому полу?', space: 'Там ровно или камни? От этого зависит, нужны колёса или ноги.' };
 
 // Запасной вариант без ИИ: ищет знакомые слова.
+const hearUz = t => typeof uzHear === 'function' ? uzHear(t) : t;
 function plainReply(chat) {
-  const mine = chat.filter(m => m.who === 'me').map(m => m.text), last = mine.at(-1), c = care(last); if (c) return c;
+  const mine = chat.filter(m => m.who === 'me').map(m => hearUz(m.text)), last = mine.at(-1), c = care(last); if (c) return c;
   if (isHarm(last)) return { say: 'Такое мы не строим: робот не должен никого ранить. Можно сделать вездеход-спасатель, который привозит нужное в трудное место. Берёмся?', options: null };
   if (mine.length > 1 && isHarm(mine.at(-2)) && !TOPIC.some(([, r]) => r.test(last))) return { say: 'Тогда делаем вездеход-спасатель: он привозит воду или аптечку туда, куда трудно дойти. Вот три варианта.', options: offer('tray') };
   if (TOY.test(last) || HARD.test(last)) return { say: toySay(last) + ' Вот три крепкие машины, которые уже можно построить.', options: offer('toy') };
@@ -79,8 +80,10 @@ function care(t) {
   if (!TROUBLE.test(t)) return null; const uz = /[a-z]/i.test(t) && !/[а-яё]/i.test(t);
   return { say: uz ? 'Bu haqda aytganing yaxshi. Hoziroq o‘zing ishongan kattaga ayt: onangga, otangga yoki o‘qituvchingga. Robot kutib turadi.' : 'Хорошо, что ты об этом говоришь. Расскажи прямо сейчас взрослому, которому доверяешь: маме, папе или учителю. Если рядом опасно, уйди туда, где есть люди. Робот подождёт.', options: null, set: null, prog: null };
 }
+// Слова о беде и ответ на них не уходят моделям и потом, вместе с историей разговора.
+const calmChat = chat => chat.filter((m, i) => !(m.who === 'me' && care(m.text)) && !(m.who !== 'me' && chat[i - 1]?.who === 'me' && care(chat[i - 1].text)));
 async function askAI(sample, chat, signal) {
-  const c = care(chat.at(-1).text); if (c) return c;
+  const c = care(chat.at(-1).text); if (c) return c; chat = calmChat(chat);
   if (sample.core) { const a = await sample.core({ mode: 'idea', chat }, signal), r = cleanReply(a); if (!r) throw { code: 'invalid_json' }; return { ...r, id: a.id }; } // приложение и сайт: отвечает наше ядро
   const turns = chat.slice(-14).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.text })); while (turns.length && turns[0].role !== 'user') turns.shift();
   const r = cleanReply(await sample.json([{ role: 'user', content: RULES }, ...turns], { cache: false, effort: 'low', signal }));
@@ -110,7 +113,7 @@ function cleanHelp(r) {
   return { say, set: Object.keys(set).length ? set : null, prog: cleanProg(r.prog) };
 }
 async function askHelp(sample, chat, about, signal, now) {
-  const c = care(chat.at(-1).text); if (c) return c;
+  const c = care(chat.at(-1).text); if (c) return c; chat = calmChat(chat);
   if (sample.core) { const a = await sample.core({ mode: 'help', chat, about, now }, signal), r = cleanHelp(a); if (!r) throw { code: 'invalid_json' }; return { ...r, id: a.id }; }
   const turns = chat.slice(-10).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.text })); while (turns.length && turns[0].role !== 'user') turns.shift();
   const r = cleanHelp(await sample.json([{ role: 'user', content: HELP + '\n\nСейчас: ' + about + '\nДальше идёт разговор.' }, ...turns], { cache: false, effort: 'low', signal }));
@@ -119,7 +122,7 @@ async function askHelp(sample, chat, about, signal, now) {
 // Без ИИ: простые просьбы по знакомым словам.
 function plainHelp(text, S, R) {
   const c = care(text); if (c) return c;
-  const t = text.toLowerCase(), set = s => ({ set: s, prog: null }), P = k => ({ set: null, prog: EXAMPLES[k][1]() });
+  const t = hearUz(text).toLowerCase(), set = s => ({ set: s, prog: null }), P = k => ({ set: null, prog: EXAMPLES[k][1]() });
   if (isHarm(t)) return { say: 'Такое мы не строим: робот не должен никого ранить. Могу сделать кран, паука, луноход или вездеход с рукой.', set: null, prog: null };
   if (TOY.test(t) || HARD.test(t)) return { say: toySay(t) + (S.kind === 'rover' ? ' Перекрасил вездеход в тёмный цвет, так он похож на боевую машину.' : ' Поставил вездеход с рукой, он больше всего похож.'), ...set(S.kind === 'rover' ? { paint: 'graphite' } : { kind: 'rover', tool: 'claw', paint: 'graphite' }) };
   const duo = S.kind === 'duo', kind = [['jon', /(^|[^а-яё])джон|с головой/], ['hexa', /паук|жук|шест(ь|и) ног/], ['dog', /соба|п[её]с($|[^а-яё])|четыр[её]х? ног/], ['biped', /человек|двуног|две ног|на двух|шагоход/], ['snake', /зме[яюей]/], ['crane', /кран/], ['moon', /луноход|марсоход|шест(ь|и) кол/], ['rover', /рук|клешн|экскават|вездеход/], ['duo', /тележк|прост/]].find(([, r]) => r.test(t));
