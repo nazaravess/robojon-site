@@ -1,4 +1,4 @@
-// Собрано из geo.js и kinds.js приложения (версия 4) и jon.js. Править там, потом tools/src/build.sh.
+// Собрано из studio/geo.js и studio/kinds.js. Руками не править: node tools/assets.js
 (() => { const APP = 'Robojon';
 // Детали робота: точные размеры в мм, вес в граммах. Ось x смотрит вперёд, y влево, z вверх.
 // Один и тот же контур идёт и в 3D, и в файл для мастерской, поэтому на экране и на станке деталь одинаковая.
@@ -10,13 +10,15 @@ const V2 = (x, y) => new THREE.Vector2(x, y);
 const BODIES = {
   truck:  { name: 'Длинная 160', note: 'самая устойчивая', L: 160, W: 100, k: 'rect', ax: 40, cx: -62, so: [71, 41], bat: -40, m: -12, tray: [112, 84] },
   beetle: { name: 'Широкая 150', note: 'устойчива вбок', L: 150, W: 124, k: 'super', ax: 35, cx: -50, so: [52, 44], bat: -36, m: -8, tray: [96, 82] },
-  mini:   { name: 'Компакт 120', note: 'лёгкая, для тесных мест', L: 120, W: 80, k: 'rect', ax: 30, cx: -45, so: [52, 33], bat: -26, m: -8, tray: [92, 64] },
+  mini:   { name: 'Компакт 120', note: 'лёгкая, для тесных мест', L: 120, W: 88, k: 'rect', ax: 30, cx: -45, so: [52, 39], bat: -24.5, brain: 26, m: -8, tray: [92, 64] },
 };
 const WHEELS = {
-  s: { name: 'Маленькие', d: 50, w: 10, plate: 40, post: '25 мм', printed: true, note: 'медленнее, но сильнее' },
-  m: { name: 'Обычные', d: 65, w: 26, plate: 45, post: '30 мм', printed: false, note: 'готовые, с резиной' },
-  l: { name: 'Большие', d: 90, w: 12, plate: 60, post: '25 + 20 мм', printed: true, note: 'быстрее, но робот выше' },
+  s: { name: 'Маленькие', d: 50, w: 10, plate: 40, post: '20 мм', printed: true, note: 'медленнее, но сильнее' },
+  m: { name: 'Обычные', d: 65, w: 26, plate: 45, post: '20 мм и втулка 5 мм', printed: false, note: 'готовые, с резиной' },
+  l: { name: 'Большие', d: 90, w: 12, plate: 60, post: '20 + 20 мм', printed: true, note: 'быстрее, но робот выше' },
 };
+const COST = new Proxy({}, { get: () => 0 }); // цен здесь нет
+
 const TOOLS = {
   tray:  { name: 'Лоток', job: 'возит карандаши и мелочи', front: false },
   brush: { name: 'Щётка', job: 'подметает стол и пол', front: true },
@@ -26,6 +28,8 @@ const TOOLS = {
   bucket: { name: 'Ковш экскаватора', job: 'зачерпывает и переносит', grab: true },
   hook:   { name: 'Крюк', job: 'поднимает груз на верёвке', grab: true },
   magnet: { name: 'Магнит', job: 'притягивает железное и переносит', grab: true },
+  cam:    { name: 'Камера', job: 'смотрит вокруг и показывает, что видит', trick: 'осмотреться' },
+  balls:  { name: 'Мягкие шарики', job: 'сбивает бумажный стаканчик мягким шариком', trick: 'пустить шарик' },
   panel:  { name: 'Антенна и панель', job: 'исследует незнакомое место' },
   shell:  { name: 'Панцирь', job: 'разведывает дорогу и машет лапой' },
   bags:   { name: 'Сумки', job: 'носит мелочи в сумках по бокам' },
@@ -113,10 +117,11 @@ function flats(cfg) {
   const both = s => [s(1), s(-1)];
   const bottom = { id: 'bottom', name: 'Нижняя плита', plate: true, n: 1, out, holes: [...posts,
     ...ends.flatMap(e => both(s => rect(e * chx - 8.1, s * cy - 1.6, e * chx + 8.1, s * cy + 1.6))),
-    ...(B.four ? [] : both(s => circle(1.6, B.cx, s * 19, 20))),
-    ...both(s => rect(B.bat - 7, s * 32.5 - 1.6, B.bat + 7, s * 32.5 + 1.6)),
+    ...(B.four ? [] : both(s => circle(1.6, B.cx, s * 20, 20))),
+    ...both(s => rect(B.bat - 7, s * 35.6 - 1.6, B.bat + 7, s * 35.6 + 1.6)),
     ...both(s => rect(fx - 1.6, s * 25 - 5.1, fx + 1.6, s * 25 + 5.1)),
     ...both(s => circle(1.6, B.L / 2 - 6, s * 11, 20)),
+    rect(fx - 14, -8, fx - 3, 8), // сюда уходят ножки и провода датчика
     circle(5, B.ax - 20, 0, 24)] };
   const top = { id: 'top', name: 'Верхняя плита', plate: true, n: 1, out, holes: [...posts,
     ...both(s => rect(fx - 1.6, s * 25 - 5.1, fx + 1.6, s * 25 + 5.1)),
@@ -139,6 +144,7 @@ function printed(cfg) {
   let tool, fill = 1;
   if (cfg.tool === 'tray') { const [l, w] = B.tray; tool = { base: rrect(l, w, 10), holes: top2, t: 2, boss: rrect(l - 2, w - 2, 9), inner: rrect(l - 6, w - 6, 7), h: 28 }; }
   if (cfg.tool === 'pot') tool = { base: circle(33, 0, 0, 72), holes: top2, t: 3, boss: circle(32, 0, 0, 72), inner: circle(29.6, 0, 0, 72), h: 80 };
+  if (GADGET[cfg.tool]) tool = GADGET[cfg.tool].stand();
   // передние насадки: x=0 это край плиты, крепление заходит под плиту на 14 мм
   const w = hw - 2, H2 = [circle(1.7, -6, 11, 20), circle(1.7, -6, -11, 20)];
   if (cfg.tool === 'brush') tool = { base: [V2(-13, -18), V2(3, -18), V2(3, -w), V2(27, -w), V2(27, w), V2(3, w), V2(3, 18), V2(-13, 18)], holes: H2, t: 3, boss: rect(5, -w + 1, 25, w - 1), inner: rect(8, -w + 4, 22, w - 4), h: 15 };
@@ -194,9 +200,10 @@ const hexPost = (len, x, y, z0) => at(cyl(3, len, mat('#d8a441', 0.3, 0.8), 'z',
 function wire(pts, c) { return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 24, 0.9, 6), mat(c, 0.6)); }
 
 // покупные платы, одинаковые у всех роботов
+const breadObj = () => grp(boxM(47, 35, 8.5, mat('#e4e4de', 0.7)), boxM(47, 3, 1, mat('#c9c9c2', 0.8), 0, 0, -4));
 const driverObj = () => grp(boxM(20, 20, 1.6, mat('#7d2a2f')), boxM(7, 7, 2, mat('#1b1b1b'), 0, 0, -1.6), boxM(20, 2.5, 3, mat('#1b1b1b'), 0, 8.5, -2), boxM(20, 2.5, 3, mat('#1b1b1b'), 0, -8.5, -2));
 function batteryObj() {
-  const st = mat('#b9bdc2', 0.3, 0.8), bt = grp(boxM(62, 58, 4, mat('#262626', 0.7), 0, 0, 2), boxM(3, 58, 14, mat('#262626', 0.7), -29.5, 0, 8), boxM(3, 58, 14, mat('#262626', 0.7), 29.5, 0, 8), boxM(8, 5, 4, mat('#e2402c'), 24, 24, 17));
+  const st = mat('#b9bdc2', 0.3, 0.8), bt = grp(boxM(71, 65, 4, mat('#262626', 0.7), 0, 0, 2), boxM(3, 65, 15, mat('#262626', 0.7), -34, 0, 8.5), boxM(3, 65, 15, mat('#262626', 0.7), 34, 0, 8.5), boxM(8, 5, 4, mat('#e2402c'), -29, 28, 18));
   for (let i = 0; i < 4; i++) { const y = -21.6 + i * 14.4, s = i % 2 ? 1 : -1; bt.add(cyl(7, 36, mat('#3b4a58', 0.4), 'x', s * 6, y, 11.5), cyl(7, 13, mat('#b98645', 0.35, 0.7), 'x', -s * 18.5, y, 11.5), cyl(2.6, 2, st, 'x', -s * 25.6, y, 11.5)); }
   return bt;
 }
@@ -241,22 +248,22 @@ function buildRobot(cfg) {
 
   const cas = new THREE.Group(), st = mat('#b9bdc2', 0.3, 0.8);
   if (!four) {
-  for (const s of [1, -1]) cas.add(hexPost(z0 - 15, B.cx, s * 19, 15));
-  cas.add(boxM(16, 48, 1.5, st, B.cx, 0, 14.2), cyl(8.5, 6, st, 'z', B.cx, 0, 10.5), at(new THREE.Mesh(new THREE.SphereGeometry(6.5, 24, 16), mat('#e8eaec', 0.15, 0.9)), B.cx, 0, 6.5));
-  add('caster', 'Опорный шарик', 'высота 15 мм + стойки ' + W.post, 'buy', 24, [B.cx, 0, 20], [-30, 0, -46], cas, 'Третья точка опоры, катится в любую сторону');
+  for (const s of [1, -1]) cas.add(hexPost(z0 - 20, B.cx, s * 20, 20));
+  cas.add(boxM(16, 50, 1.5, st, B.cx, 0, 19.2), cyl(10, 11, st, 'z', B.cx, 0, 13), at(new THREE.Mesh(new THREE.SphereGeometry(6.5, 24, 16), mat('#e8eaec', 0.15, 0.9)), B.cx, 0, 6.5));
+  add('caster', 'Опорный шарик', 'высота 20 мм + стойки ' + W.post, 'buy', 24, [B.cx, 0, 20], [-30, 0, -46], cas, 'Третья точка опоры, катится в любую сторону');
   }
 
-  add('driver', 'Плата моторов TB6612', '20 × 20 × 4 мм', 'buy', 4, [B.ax - 20, 0, z0 - 4], [0, 0, -100], at(driverObj(), B.ax - 20, 0, z0 - 3), 'Подаёт ток на моторы по команде контроллера');
+  add('driver', 'Плата моторов TB6612', 'на макетке 47 × 35 × 9 мм', 'buy', 20, [B.ax - 47, 0, z0 - 6], [0, 0, -100], grp(at(breadObj(), B.ax - 47, 0, z0 - 4.5), at(driverObj(), B.ax - 47, 0, z0 - 12)), 'Подаёт ток на моторы по команде контроллера. На макетке расходится питание');
 
-  add('battery', 'Батарейки 4 × AA с выключателем', '62 × 58 × 19 мм', 'buy', 114, [B.bat, 0, z1 + 12], [-34, 0, 34], at(batteryObj(), B.bat, 0, z1 + 3), 'Обычные батарейки, вместе 6 В. Литиевых нет');
+  add('battery', 'Батарейки 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [B.bat, 0, z1 + 12], [-34, 0, 34], at(batteryObj(), B.bat, 0, z1 + 3), 'Обычные батарейки, вместе 6 В. Литиевых нет');
 
-  add('brain', 'Контроллер ESP32', '55 × 28 × 13 мм', 'buy', 10, [20, 0, z1 + 6], [22, 0, 40], at(brainObj(), 20, 0, z1 + 9), 'Хранит программу и слушает пульт по Wi-Fi и Bluetooth');
+  add('brain', 'Контроллер ESP32', '55 × 28 × 13 мм', 'buy', 10, [B.brain || 20, 0, z1 + 6], [22, 0, 40], at(brainObj(), B.brain || 20, 0, z1 + 9), 'Хранит программу и слушает пульт по Wi-Fi и Bluetooth');
 
   const fm = mesh(F.face, ply), M4 = new THREE.Matrix4();
   M4.makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)); fm.applyMatrix4(M4); fm.position.set(F.fx - 1.5, 0, z1);
   add('face', 'Передняя панель', mm(64, 36, T), 'laser', flatMass(F.face), [F.fx, 0, z1 + 15], [44, 0, 20], grp(fm), 'Держит датчик, входит шипами в обе плиты');
 
-  add('sensor', 'Датчик расстояния HC-SR04', '45 × 20 × 15 мм', 'buy', 9, [F.fx - 2, 0, z1 + 15], [80, 0, 20], at(sensorObj(), F.fx - 1, 0, z1 + 15), 'Измеряет расстояние до препятствия по отражённому звуку');
+  add('sensor', 'Датчик расстояния HC-SR04', '45 × 20 × 15 мм', 'buy', 9, [F.fx - 2, 0, z1 + 15], [80, 0, 20], at(sensorObj(), F.fx - 1, 0, z1 + 15), 'Измеряет расстояние до препятствия по отражённому звуку. Питаем от 3,3 В');
 
   const tp = new THREE.Group(), tm = mesh(F.top, paint); tm.position.z = z2; tp.add(tm);
   for (const a of [1, -1]) for (const b of [1, -1]) { tp.add(hexPost(GAP, a * B.so[0], b * B.so[1], z1), cyl(2.8, 1.8, st, 'z', a * B.so[0], b * B.so[1], z3 + 0.9)); }
@@ -267,7 +274,7 @@ function buildRobot(cfg) {
   add('wheel', `Колёса, ${nm} шт.`, 'Ø ' + W.d + ' × ' + W.w + ' мм', W.printed ? 'print' : 'buy', W.printed ? nm * (wp.mass + 3) : 34 * nm, [four ? 0 : B.ax, 0, r], [0, 0, 0], wo, W.printed ? 'Диск печатает 3D-принтер, сверху резиновое кольцо' : 'Готовые колёса с резиновой шиной');
 
   // насадка и её груз
-  let com, cargo = { mass: 0, com: [0, 0, 0] }, gear = null;
+  let com, cargo = { mass: 0, com: [0, 0, 0] }, gear = null, gad = null;
   const front = L / 2;
   if (four) { gear = KINDS[cfg.kind].gear(cfg, z3, paint, add); P.push(...gear.P); } else {
   const tw = P[0], to = new THREE.Group(), tmesh = new THREE.Mesh(tw.g, print);
@@ -277,7 +284,8 @@ function buildRobot(cfg) {
       cargo = { mass: 50, com: [B.m, 0, z3 + 8] };
       const cs = ['#b5482f', '#3f6388', '#c79a35', '#3d7a72', '#8a8f94', '#c9622a', '#5e5a78', '#2b2d2f'], len = B.tray[0] - 16, step = (B.tray[1] - 16) / 7;
       cs.forEach((c, i) => { const y = -3.5 * step + i * step, m = mat(c, 0.5), d = i % 2 ? 1 : -1; to.add(cyl(3.6, len - 14, m, 'x', -d * 5, y, 5.8, 3.6, 6)); const tip = cyl(3.6, 11, mat('#ecc990'), 'x', d * (len / 2 - 6.5), y, 5.8, 0.6, 12); if (d > 0) tip.rotation.z = -Math.PI / 2; to.add(tip); });
-    } else {
+    } else if (GADGET[cfg.tool]) { gad = gadget(cfg.tool, to); cargo = { mass: gad.mass, com: [B.m, 0, z3 + 42] }; gad.at = [B.m, z3]; }
+    else {
       cargo = { mass: 190, com: [B.m, 0, z3 + 52] };
       flower(to);
     }
@@ -291,7 +299,7 @@ function buildRobot(cfg) {
   add('tool', TOOLS[cfg.tool].name, mm(tb.x, tb.y, tb.z), 'print', tw.mass + (cfg.tool === 'brush' ? 15 : 0), com, TOOLS[cfg.tool].front ? [70, 0, -34] : [0, 0, 150], to, 'Печатает 3D-принтер. ' + TOOLS[cfg.tool].job[0].toUpperCase() + TOOLS[cfg.tool].job.slice(1));
   }
 
-  const wi = new THREE.Group(), dx = B.ax - 20;
+  const wi = new THREE.Group(), dx = B.ax - 47;
   for (const s of [1, -1]) { wi.add(wire([[B.ax - 57, s * (hw - 9.5), r + 6], [B.ax - 48, s * 22, z0 - 4], [dx - 10, s * 6, z0 - 6]], '#e2402c'), wire([[B.ax - 57, s * (hw - 9.5), r - 5], [B.ax - 44, s * 18, z0 - 7], [dx - 10, s * 3, z0 - 7]], '#23211f')); }
   ['#f5b700', '#0f9a93', '#7a4fc9', '#f07d1a'].forEach((c, i) => wi.add(wire([[F.fx - 6, -6 + i * 4, z1 + 8], [F.fx - 12, -5 + i * 3, z1 + 22 + i], [32, -8 + i * 5, z1 + 11]], c), wire([[dx + 6, -5 + i * 3, z0 - 5], [dx, -1.5 + i, z0 + 2], [dx - 6 + i, -4 + i * 3, z1 + 12], [8, -10 + i * 5, z1 + 11]], c)));
   add('wires', 'Провода', '14 шт.', 'buy', 15, [10, 0, z1 + 6], [0, 0, 0], wi, 'На концах разъёмы, паять не нужно');
@@ -307,63 +315,38 @@ function buildRobot(cfg) {
   const vmax = 0.9 * w0 * (1 - load / stall) * r;
   const pull = nm * stall / rm / (kg * 9.81 * (0.05 + Math.sin(10 * Math.PI / 180)));
   const root = finish(parts);
-  const S = { mass, com: c, h, dF, dR, dS, aF: G * dF / h, aS: G * dS / h, aR: G * dR / h, vF: crit(dF), vR: crit(dR), vmax, pull, track, nose, cw: four ? track / 2 : 0, reach: gear ? gear.reach : 0, tricky: four, tail: four ? nose : Math.max(L / 2, r - B.ax), hw, halfT: hw + 2 + W.w, xF, ax: B.ax, cx: B.cx, r,
+  const S = { mass, com: c, h, dF, dR, dS, aF: G * dF / h, aS: G * dS / h, aR: G * dR / h, vF: crit(dF), vR: crit(dR), vmax, pull, track, nose, cw: four ? track / 2 : 0, reach: gear ? gear.reach : 0, tricky: four || !!gad, tail: four ? nose : Math.max(L / 2, r - B.ax), hw, halfT: hw + 2 + W.w, xF, ax: B.ax, cx: B.cx, r,
     tiltF: Math.atan(dF / h) * 180 / Math.PI, tiltS: Math.atan(dS / h) * 180 / Math.PI, tiltR: Math.atan(dR / h) * 180 / Math.PI, topZ: z3, plateZ: z0, front };
   // насколько робот наклонится, пока не ляжет на край плиты
   const lie = (pts) => Math.min(...pts.map(([d, z]) => Math.atan2(z, d)).filter(a => a > 0.05));
-  const zT = z3 + (cfg.tool === 'pot' ? 80 : cfg.tool === 'tray' ? 28 : 0);
+  const zT = z3 + (cfg.tool === 'pot' ? 80 : cfg.tool === 'tray' ? 28 : gad ? 58 : 0);
   S.lieF = isFront ? 0.2 : lie([[Math.max(1, front - B.ax), z0], [Math.max(1, front - B.ax), z3]]);
   S.lieS = Math.PI / 2 - 0.12; S.zT = zT;
   S.brakeTips = S.vmax / TAU > S.aF && S.vmax > S.vF;
   S.slowTips = S.vmax * SLOW / TAU > S.aF && S.vmax * SLOW > S.vF;
   const fl = [F.bottom, F.top, F.cheek, F.face, ...(gear ? gear.fl : [])];
-  const buy = [['Моторы с редуктором, ' + nm + ' шт.', 8000 * nm, 'ad', 'electron.uz, 8 000 за штуку'], ['Плата моторов TB6612', 20000, 'ad', 'electron.uz'],
-    W.printed ? ['Резиновые кольца на колёса, ' + nm + ' шт.', 3000 * nm, 'est'] : ['Колёса Ø65, ' + nm + ' шт.', 5000 * nm, 'ad', 'electron.uz, 5 000 за штуку'],
-    ...(four ? gear.buy : [['Опорный шарик', 10000, 'est']]), ...(cfg.tool === 'brush' ? [['Щетина для щётки', 8000, 'est']] : [])];
-  return { cfg, parts, root, S, F, P, B, W, fl, buy, zoom: gear ? gear.zoom : 1, mid: gear ? gear.mid : 0, animate: gear && gear.animate, hold: gear && gear.hold };
+  const buy = [['Моторы с редуктором, ' + nm + ' шт.', COST.tt * nm, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], ['Макетка на 170 точек и конденсатор', COST.board, 'est'], 
+    W.printed ? ['Резиновые кольца на колёса, ' + nm + ' шт.', COST.ring * nm, 'est'] : ['Колёса Ø65, ' + nm + ' шт.', COST.wheel * nm, 'ad'],
+    ...(four ? gear.buy : [['Опорный шарик', COST.ball, 'est']]), ...(cfg.tool === 'brush' ? [['Щетина для щётки', COST.bristle, 'est']] : []), ...(gad ? gad.buy : [])];
+  return { cfg, parts, root, S, F, P, B, W, fl, buy, zoom: gear ? gear.zoom : 1, mid: gear ? gear.mid : 0, animate: gear ? gear.animate : gad && gad.animate, eye: gad && gad.eye && (() => gad.eye(...gad.at)), hold: gear && gear.hold };
 }
 const TAU = 0.12, SLOW = 0.55;   // за сколько секунд мотор тормозит; доля скорости в режиме «медленно»
 
-/* ---------- файлы для мастерских ---------- */
-function stl(g, name) { // двоичный STL, единица = 1 мм
-  const p = g.attributes.position.array, n = p.length / 9, b = new ArrayBuffer(84 + n * 50), d = new DataView(b);
-  [...(APP + ' ' + name).replace(/[^\x20-\x7e]/g, '')].slice(0, 79).forEach((c, i) => d.setUint8(i, c.charCodeAt(0)));
-  d.setUint32(80, n, true);
-  const N = g.attributes.normal.array;
-  for (let i = 0, o = 84; i < n; i++, o += 50) { for (let k = 0; k < 3; k++) d.setFloat32(o + k * 4, N[i * 9 + k], true); for (let k = 0; k < 9; k++) d.setFloat32(o + 12 + k * 4, p[i * 9 + k], true); }
-  return b;
-}
-function sheet(R) { // раскладка плоских деталей на лист, зазор 5 мм
-  const out = [], all = R.fl.filter(f => !(R.sheetSkipPlates && f.plate)).flatMap(f => Array(f.n).fill(f)).map(f => { const xs = f.out.map(p => p.x), ys = f.out.map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys); return { f, x0, y0, l: Math.max(...xs) - x0, h: Math.max(...ys) - y0 }; }).sort((a, b) => b.h - a.h);
-  let x = 5, y = 5, w = 0, row = 0;
-  for (const { f, x0, y0, l, h } of all) { if (x > 5 && x + l > 295) { x = 5; y += row + 5; row = 0; } const X = x, Y = y, mv = p => p.map(q => [q.x - x0 + X, q.y - y0 + Y]); out.push({ f, loops: [mv(f.out), ...f.holes.map(mv)] }); x += l + 5; row = Math.max(row, h); w = Math.max(w, x); }
-  y += row + 5;
-  return { out, w, h: y };
-}
-function svgFile(R) {
-  const s = sheet(R), n = x => x.toFixed(3);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(s.w)}mm" height="${n(s.h)}mm" viewBox="0 0 ${n(s.w)} ${n(s.h)}"><g fill="none" stroke="#ff0000" stroke-width="0.1">` +
-    s.out.map(o => `<path d="${o.loops.map(l => 'M' + l.map(p => n(p[0]) + ' ' + n(s.h - p[1])).join('L') + 'Z').join('')}"/>`).join('') + '</g></svg>';
-}
-function dxfFile(R) {
-  const s = sheet(R), a = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'];
-  for (const o of s.out) for (const l of o.loops) { a.push('0', 'POLYLINE', '8', 'CUT', '66', '1', '10', '0', '20', '0', '30', '0', '70', '1'); for (const p of l) a.push('0', 'VERTEX', '8', 'CUT', '10', p[0].toFixed(3), '20', p[1].toFixed(3), '30', '0'); a.push('0', 'SEQEND', '8', 'CUT'); }
-  a.push('0', 'ENDSEC', '0', 'EOF'); return a.join('\r\n') + '\r\n';
-}
 // Виды роботов. У каждого свой каркас, но детали те же: плиты под лазер, печать, покупные моторы и платы.
 // size (в настройках это wheels: s, m, l) у каждого вида значит своё: колёса, ноги, стрела или длина тела.
-const SERVO = { mass: 11, torque: 0.176, price: 20000 }; // SG90: момент 1,8 кг·см при 4,8 В, цена это оценка
+const SERVO = { mass: 11, torque: 0.176, price: COST.sg90 }; // SG90: момент 1,8 кг·см при 4,8 В
 const RUB = () => mat('#23211f', 0.95), DARK = () => mat('#3b4045', 0.7), PLY = () => mat('#c9a273', 0.8), PRINT = () => mat('#6d747b', 0.55), STEEL = () => mat('#b9bdc2', 0.3, 0.8);
 const SZ = (a, b, c, na, nb, nc) => ({ s: { name: a, note: na }, m: { name: b, note: nb }, l: { name: c, note: nc } });
 const KINDS = {
+  jon:    { name: 'Джон', short: 'Джон, с головой', job: 'ездит на шести колёсах, крутит головой и машет рукой', tools: ['arms'], tab: 'Колёса', sizes: SZ('Маленькие', 'Обычные', 'Большие', 'сильнее', 'готовые', 'быстрее'), trick: 'помахать рукой', make: makeJon },
   rover:  { name: 'Вездеход с рукой', short: 'Рука на колёсах', job: 'подъезжает, берёт предмет и везёт', tools: ['claw', 'bucket'], tab: 'Колёса', sizes: SZ('Маленькие', 'Обычные', 'Большие', 'сильнее', 'готовые', 'быстрее'), trick: 'помахать рукой', gear: armGear },
   crane:  { name: 'Подъёмный кран', short: 'Кран', job: 'поднимает груз на верёвке и поворачивает стрелу', tools: ['hook', 'magnet'], tab: 'Стрела', sizes: SZ('Короткая', 'Средняя', 'Длинная', 'устойчивее', '16 см', 'достаёт дальше'), trick: 'повернуть стрелу', gear: craneGear },
   hexa:   { name: 'Паук', short: 'Паук, 6 ног', job: 'шагает на шести ногах, всегда стоит на трёх', tools: ['shell', 'tray', 'pot'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'моторам легче', 'в самый раз', 'шаг шире'), trick: 'помахать лапой', make: makeHexa },
   dog:    { name: 'Робопёс', short: 'Пёс, 4 ноги', job: 'бегает рысью и даёт лапу', tools: ['tail', 'bags', 'tray'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'как такса', 'в самый раз', 'шаг шире'), trick: 'дать лапу', make: makeDog },
   biped:  { name: 'Шагоход', short: 'Две ноги', job: 'ходит на двух ногах и танцует', tools: ['arms', 'tray'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'устойчивее', 'в самый раз', 'выше и быстрее'), trick: 'танец', make: makeBiped },
   snake:  { name: 'Змея', short: 'Змея', job: 'ползёт волной и пролезает в узкие места', tools: ['lamp', 'flag'], tab: 'Длина', sizes: SZ('Короткая', 'Средняя', 'Длинная', '6 звеньев', '7 звеньев', '9 звеньев'), trick: 'свернуться', make: makeSnake },
-  moon:   { name: 'Луноход', short: '6 колёс', job: 'едет по неровному месту на шести колёсах', tools: ['panel', 'tray', 'pot'], tab: 'Колёса', sizes: SZ('Маленькие', 'Обычные', 'Большие', 'сильнее', 'готовые', 'быстрее'), trick: 'осмотреться', make: makeMoon },
-  duo:    { name: 'Тележка', short: '2 колеса', job: 'самая простая и дешёвая, хороша для начала', tools: ['tray', 'brush', 'push', 'pot'], tab: 'Колёса', sizes: WHEELS },
+  moon:   { name: 'Луноход', short: '6 колёс', job: 'едет по неровному месту на шести колёсах', tools: ['panel', 'cam', 'balls', 'tray', 'pot'], tab: 'Колёса', sizes: SZ('Маленькие', 'Обычные', 'Большие', 'сильнее', 'готовые', 'быстрее'), trick: 'осмотреться', make: makeMoon },
+  duo:    { name: 'Тележка', short: '2 колеса', job: 'самая простая и дешёвая, хороша для начала', tools: ['tray', 'brush', 'push', 'pot', 'cam', 'balls'], tab: 'Колёса', sizes: WHEELS },
 };
 // исправляет сочетания, которых нет в каталоге
 function fixCfg(c) {
@@ -412,7 +395,7 @@ function done(K, o) { // вес, центр тяжести, устойчивос
   S.pull = o.pull(mass / 1000); S.brakeTips = S.vmax / TAU > S.aF && S.vmax > S.vF; S.slowTips = S.vmax * SLOW / TAU > S.aF && S.vmax * SLOW > S.vF;
   const root = finish(K.parts); return { cfg: K.cfg, parts: K.parts, root, S, F: {}, P: K.P, B: { L: o.nose * 2, W: o.hw * 2 }, W: WHEELS[K.cfg.wheels], fl: K.fl, buy: o.buy, nimh: o.servo, zoom: o.zoom || 1, mid: o.mid || 0, animate: s => o.animate(s, root) };
 }
-const servoBuy = n => [['Сервомоторы SG90, ' + n + ' шт.', SERVO.price * n, 'est'], ['Плата управления сервомоторами PCA9685', 45000, 'est']];
+const servoBuy = n => [['Сервомоторы SG90, ' + n + ' шт.', SERVO.price * n, 'ad'], ['Плата управления сервомоторами PCA9685', COST.pca9685, 'ad']];
 const legPull = (kg, legs, lever) => SERVO.torque / (kg * 9.81 / legs * lever / 1000);
 
 /* плиты с электроникой между ними: паук, пёс, луноход */
@@ -421,7 +404,7 @@ function deck(K, out, posts, zb, x) {
   const lo = cut('bottom', 'Нижняя плита', 1, out, [...holes4(...posts), ...(x.holes || [])], true), hi = cut('top', 'Верхняя плита', 1, out, [...holes4(...posts), circle(1.7, 18, 0, 20), circle(1.7, -18, 0, 20)], true);
   add('bottom', 'Нижняя плита', mm(L, W, T), 'laser', lo.m, [0, 0, zb + 1.5], [0, 0, 0], at(new THREE.Mesh(lo.g, dark), 0, 0, zb), note, ['Нижняя плита', 'Положи нижнюю плиту надписью вверх. На неё встанет всё остальное.', 'нижняя плита']);
   const bt = batteryObj(), under = x.under; if (under) bt.rotation.x = Math.PI; if (x.batR) bt.rotation.z = x.batR;
-  add('battery', K.cfg.kind === 'moon' ? 'Батарейки 4 × AA с выключателем' : 'Аккумуляторы 4 × AA с выключателем', '62 × 58 × 19 мм', 'buy', 114, [x.bat, 0, under ? zb - 9 : z1 + 12], under ? [0, 0, -60] : [-40, 0, 34], at(bt, x.bat, 0, under ? zb : z1), 'Обычный размер AA. Литиевых нет', ['Питание', under ? 'Прикрепи отсек снизу плиты: тяжёлое внизу помогает не падать.' : 'Приклей отсек к плите и притяни лентой.', 'отсек, 4 элемента AA, лента-липучка', 'Проверь плюс и минус у каждого элемента.']);
+  add('battery', K.cfg.kind === 'moon' ? 'Батарейки 4 × AA с выключателем' : 'Аккумуляторы 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [x.bat, 0, under ? zb - 9 : z1 + 12], under ? [0, 0, -60] : [-40, 0, 34], at(bt, x.bat, 0, under ? zb : z1), 'Обычный размер AA. Литиевых нет', ['Питание', under ? 'Прикрепи отсек снизу плиты: тяжёлое внизу помогает не падать.' : 'Приклей отсек к плите и притяни лентой.', 'отсек, 4 элемента AA, лента-липучка', 'Проверь плюс и минус у каждого элемента.']);
   add('brain', 'Контроллер ESP32', '55 × 28 × 13 мм', 'buy', 10, [x.brain, 0, z1 + 6], [22, 0, 40], at(brainObj(), x.brain, 0, z1 + 9), 'Хранит программу и слушает пульт', ['Контроллер', 'Поставь плату ESP32 на нижнюю плиту. Разъём USB смотрит вбок.', 'ESP32, вспененный скотч']);
   if (x.pca !== undefined) add('driver', 'Плата сервомоторов PCA9685', '62 × 25 × 11 мм', 'buy', 9, [x.pca, 0, z1 + 6], [-26, 0, 62], at(pcaObj(), x.pca, 0, z1 + 5), 'Управляет сразу всеми сервомоторами', ['Плата моторов', 'Приклей плату рядом с контроллером, штырьками вверх.', 'плата PCA9685, вспененный скотч']);
   const st = STEEL(), tp = new THREE.Group(), tm = new THREE.Mesh(hi.g, dark); tm.position.z = z2; tp.add(tm); for (const [a, b] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) tp.add(hexPost(GAP, a * posts[0], b * posts[1], z1), cyl(2.8, 1.8, st, 'z', a * posts[0], b * posts[1], z2 + T + 0.9));
@@ -433,6 +416,27 @@ function eyes(K, x, z, w = 50) { // лобовая панель с датчик�
   K.add('sensor', 'Датчик расстояния HC-SR04', '45 × 20 × 15 мм', 'buy', 9 + f.m, [x, 0, z], [60, 0, 20], at(grp(across(f.g, PLY()), at(sensorObj(), 1, 0, 0)), x, 0, z), 'Измеряет расстояние до препятствия по звуку. Выглядит как глаза', ['Глаза', 'Вставь датчик в круглые отверстия панели и закрепи её спереди.', 'лобовая панель, датчик HC-SR04, 2 винта']);
 }
 function wiring(K, lines) { const g = new THREE.Group(), c = ['#e2402c', '#f5b700', '#0f9a93', '#7a4fc9', '#f07d1a', '#23211f']; lines.forEach((l, i) => g.add(wire(l, c[i % 6]))); K.add('wires', 'Провода', lines.length + ' шт.', 'buy', 15, [0, 0, 60], [0, 0, 0], g, 'На концах разъёмы, паять не нужно', ['Провода', 'Соедини моторы и датчик с платами по цветам. Точная схема появится, когда выберем платы.', 'провода с разъёмами', 'Перед включением сверьте красный и чёрный провода.']); }
+/* Насадки с одним сервомотором: камера и пусковая для мягких шариков. Стойку печатает принтер, остальное покупное.
+   Шарик из помпона, около грамма, его толкает резинка: дальше метра не летит и не ранит. */
+const twoHoles = () => [circle(1.7, 18, 0, 20), circle(1.7, -18, 0, 20)];
+const GADGET = {
+  cam: { size: '50 × 36 × 62 мм', stand: () => ({ base: rrect(50, 36, 6), holes: twoHoles(), t: 3, boss: rrect(26, 24, 4), inner: rrect(23, 13, 1), h: 30 }), note: 'Картинка идёт по Wi-Fi только на телефон рядом. Робот её не хранит',
+    step: ['Камера', 'Прикрути стойку к верхней плите, вставь сервомотор и надень на него камеру.', 'стойка, сервомотор, плата с камерой, 2 винта M3 × 10', 'Снимать людей можно, только если они согласны.'] },
+  balls: { size: '66 × 36 × 58 мм', stand: () => ({ base: rrect(50, 36, 6), holes: twoHoles(), t: 3, boss: rrect(26, 26, 4), inner: rrect(20, 20, 2), h: 32 }), note: 'Пускает шарик из помпона, его толкает резинка. Только мягкие: твёрдое сюда класть нельзя',
+    step: ['Мягкие шарики', 'Прикрути стойку к верхней плите, закрепи трубку, натяни резинку и положи шарик.', 'стойка, трубка, сервомотор, резинка, 6 мягких шариков, 2 винта M3 × 10', 'Клади только мягкие шарики из набора и не целься в лицо.'] },
+};
+function gadget(tool, o) {
+  const servo = [['Сервомотор SG90, 1 шт.', COST.sg90, 'ad']], hot = mat('#c9622a', 0.6), dark = mat('#23262a', 0.5);
+  if (tool === 'cam') {
+    const t = grp(boxM(16, 30, 26, dark), cyl(7, 5, STEEL(), 'x', 10, 0, 2), cyl(5, 6, mat('#10141a', 0.1, 0.3), 'x', 11, 0, 2), cyl(1.6, 2, hot, 'x', 9, 11, 9)); t.position.set(2, 0, 47); o.add(boxM(23, 12, 20, mat('#2f5f9e', 0.5), 0, 0, 22), t);
+    return { mass: 22, buy: [['Плата с камерой ESP32', COST.cam, 'ad'], ...servo], animate: s => { t.rotation.z = hump(s.trick) * Math.sin(s.trick * Math.PI * 2) * 1.5; }, eye: (x, z) => [x + 2, z + 49, t.rotation.z] };
+  }
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 58, 32, 1, true), new THREE.MeshStandardMaterial({ color: '#c9622a', roughness: 0.6, side: THREE.DoubleSide })), knob = grp(cyl(2, 26, STEEL(), 'x', -36, 0, 0), cyl(6, 5, dark, 'x', -49, 0, 0)), ball = new THREE.Mesh(new THREE.SphereGeometry(11, 20, 14), mat('#e6d7a8', 1)), g = grp(tube, knob, ball);
+  tube.rotation.z = Math.PI / 2; g.position.set(4, 0, 48); g.rotation.y = -0.14; o.add(boxM(23, 12, 20, mat('#2f5f9e', 0.5), 0, 0, 22), g);
+  const animate = s => { const p = s.trick, pull = p < 0 ? 0 : p < 0.45 ? ease(p / 0.45) : p < 0.5 ? 1 - (p - 0.45) / 0.05 : 0, f = p < 0.5 ? 0 : Math.min(1, (p - 0.5) / 0.22); knob.position.x = -14 * pull; ball.position.set(14 - 14 * pull + f * SHOT, 0, -150 * f * f); ball.visible = !(p > 0.72 && p < 0.96); }; animate({ trick: -1 });
+  return { mass: 24, buy: [...servo, ['Мягкие шарики, трубка и резинка', COST.pompom, 'est']], animate };
+}
+const SHOT = 700; // на столько миллиметров летит мягкий шарик
 function cargoGear(K, tool, l, w, z, x = 0) { // лоток или горшок на верхней плите
   const h2 = [circle(1.7, 18, 0, 20), circle(1.7, -18, 0, 20)], pot = tool === 'pot', o = new THREE.Group();
   const g = solid(pot ? { base: circle(33, 0, 0, 72), holes: h2, t: 3, boss: circle(32, 0, 0, 72), inner: circle(29.6, 0, 0, 72), h: 80 } : { base: rrect(l, w, 10), holes: h2, t: 2, boss: rrect(l - 2, w - 2, 9), inner: rrect(l - 6, w - 6, 7), h: 24 }), p = gps(K.P, 'tool', TOOLS[tool].name, 1, g);
@@ -463,7 +467,7 @@ function armGear(cfg, z3, paint, add) {
   let hold = [reach, tipZ];
   const animate = s => { const [u, z] = set(s.low, s.trick); hold = [u, z - (wristZ - tipZ)]; if (bucket) { fing[0].rotation.y = -0.9 * (1 - s.grip) * s.low; } else fing.forEach((q, i) => { q.rotation.x = (i ? -1 : 1) * 0.42 * (1 - s.grip); }); };
   animate({ low: 0, grip: 0.6, trick: -1 });
-  return { P, fl, reach, animate, hold: () => hold, zoom: 1.3 + (z3 - 81) * 0.012, mid: 38 + (z3 - 81), buy: [['Сервомоторы SG90, 3 шт.', 3 * SERVO.price, 'est']] };
+  return { P, fl, reach, animate, hold: () => hold, zoom: 1.3 + (z3 - 81) * 0.012, mid: 38 + (z3 - 81), buy: [['Сервомоторы SG90, 3 шт.', 3 * SERVO.price, 'ad']] };
 }
 
 /* ---------- кран ---------- */
@@ -490,14 +494,14 @@ function craneGear(cfg, z3, paint, add) {
   const top = zT + 14, down = 26 + (cfg.tool === 'magnet' ? 13 : 20) - z3, up = zT - 34; let hold = [reach, 13, 0];
   const animate = s => { const e = ease(s.low), z = up + (down - up) * e, a = hump(s.trick) * Math.sin(s.trick * Math.PI * 2) * 1.5; tw.rotation.z = a; hk.position.set(len - 8, 0, z); rope.position.set(len - 8, 0, (z + top) / 2); rope.scale.y = Math.max(1, top - z); drum.rotation.y = z * 0.12; hold = [x0 + (len - 8) * Math.cos(a), z3 + z - (cfg.tool === 'magnet' ? 26 : 33), (len - 8) * Math.sin(a)]; };
   animate({ low: 0, trick: -1 });
-  return { P, fl, reach, animate, hold: () => hold, zoom: 1.6, mid: 76, buy: [['Сервомоторы SG90, 2 шт.', 2 * SERVO.price, 'est'], [TOOLS[cfg.tool].name + ', верёвка, ролик, гайки', cfg.tool === 'magnet' ? 40000 : 12000, 'est']] };
+  return { P, fl, reach, animate, hold: () => hold, zoom: 1.6, mid: 76, buy: [['Сервомоторы SG90, 2 шт.', 2 * SERVO.price, 'ad'], [TOOLS[cfg.tool].name + ', верёвка, ролик, гайки', cfg.tool === 'magnet' ? 40000 : 12000, 'est']] };
 }
 
 /* ---------- паук ---------- */
 function makeHexa(cfg) {
   const K = frame0(cfg); K.dark = true; const { add, cut, P, paint } = K, [Rr, H] = { s: [50, 50], m: [64, 62], l: [82, 78] }[cfg.wheels], zb = H - 18, cx = 18;
   const hips = [[52, 34, 42], [0, 46, 90], [-52, 34, 138]].flatMap(([x, y, a]) => [[x, y, a], [x, -y, -a]]);
-  const D = deck(K, superell(72, 54, 2.8), [26, 40], zb, { bat: 0, under: true, brain: 16, pca: -16, holes: hips.map(([x, y]) => rect(x - 11.8, y - 6.3, x + 11.8, y + 6.3)) });
+  const D = deck(K, superell(72, 54, 2.8), [26, 40], zb, { bat: 0, under: true, brain: 16, pca: -16, holes: [...hips.map(([x, y]) => rect(x - 11.8, y - 6.3, x + 11.8, y + 6.3)), rect(53, -8, 64, 8)] });
   const sv = new THREE.Group(); hips.forEach(([x, y]) => { const o = servoObj(); o.position.set(x, y, D.z2 - 2); if (x < 0) o.rotation.z = Math.PI; sv.add(o); });
   add('servo', 'Сервомоторы поворота, 6 шт.', '23 × 12 × 29 мм', 'buy', 6 * SERVO.mass, [0, 0, D.z1 + 14], [0, 0, 34], sv, 'Двигают ноги вперёд и назад', ['Шесть моторов', 'Вставь шесть сервомоторов в окна плиты, валом вверх.', '6 сервомоторов, 12 винтов']);
   D.top(); eyes(K, 70, D.z1 + 15);
@@ -519,7 +523,7 @@ function makeHexa(cfg) {
 /* ---------- пёс ---------- */
 function makeDog(cfg) {
   const K = frame0(cfg), { add, cut, P, paint } = K, L = { s: 42, m: 52, l: 64 }[cfg.wheels], h = L * 1.62, hz = h + 4, zb = hz + 8, hx = 60, hy = 40;
-  K.dark = true; const D = deck(K, rrect(158, 68, 16), [68, 27], zb, { bat: -32, brain: 26, pca: 54 });
+  K.dark = true; const D = deck(K, rrect(158, 68, 16), [68, 27], zb, { bat: -28, brain: 26, pca: 54 });
   const sv = new THREE.Group(), hips = [[hx, 1], [hx, -1], [-hx, 1], [-hx, -1]]; hips.forEach(([x, s]) => { const o = servoY(s); o.position.set(x, s * hy, hz); sv.add(o); });
   add('servo', 'Сервомоторы бёдер, 4 шт.', '23 × 12 × 29 мм', 'buy', 4 * SERVO.mass, [0, 0, hz], [0, 0, -30], sv, 'Качают ноги вперёд и назад', ['Четыре мотора', 'Прикрути сервомоторы под плиту по углам, валами наружу.', '4 сервомотора, 8 винтов']);
   const f1 = cut('thigh', 'Бедро', 4, strip([[0, 0], [L * 0.5, 0], [L, 0]], [22, 18, 14]), [circle(3.4, 0, 0, 24), circle(3.4, L, 0, 24)]), f2 = cut('shin', 'Голень', 4, strip([[0, 0], [L * 0.45, 4], [L, 0]], [14, 12, 7]), [circle(3.4, 0, 0, 24)]), legs = new THREE.Group();
@@ -544,6 +548,7 @@ function makeDog(cfg) {
   return done(K, { cargo, plateZ: zb, xF: hx, cx: -hx, half: hy + 6, front: 122, nose: 126, tail: 96, hw: 36, halfT: 54, vmax: stroke / 0.36, stroke, servo: true, legs: 4, pull: kg => legPull(kg, 2, L * 0.6), zoom: 1.4, mid: 36 + (L - 52) * 0.9, buy: servoBuy(8), animate });
 }
 
+const turned = o => { o.rotation.z = Math.PI / 2; return o; };
 /* ---------- шагоход ---------- */
 function makeBiped(cfg) {
   const K = frame0(cfg), { add, cut, P, paint } = K, L = { s: 34, m: 46, l: 58 }[cfg.wheels], za = 24, hz = za + L, zb = hz + 10, X = 78, Y = 92, Hb = 62, ys = 25;
@@ -557,7 +562,7 @@ function makeBiped(cfg) {
   const an = gps(P, 'ankle', 'Лодыжка', 2, solid({ base: rrect(34, 16, 2), t: 9 }), 0.5);
   add('legs', 'Ноги, 2 шт.', mm(78, 44, L + za), 'laser', 4 * bar.m + 2 * (ft.m + an.mass + SERVO.mass + 6), [0, 0, 18], [0, 0, -56], legs, 'Большие стопы держат равновесие. Мотор в лодыжке наклоняет робота', ['Ноги', 'Соедини стопу, лодыжку с мотором и две тяги. Тяги должны ходить свободно.', '2 стопы, 4 тяги, 2 лодыжки, 2 сервомотора']);
   const z1 = zb + T;
-  add('battery', 'Аккумуляторы 4 × AA с выключателем', '62 × 58 × 19 мм', 'buy', 114, [0, 0, z1 + 10], [-90, 0, 10], at(batteryObj(), 0, 0, z1), 'Обычный размер AA. Литиевых нет', ['Питание', 'Приклей отсек на дно: тяжёлое внизу.', 'отсек, 4 аккумулятора AA', 'Проверь плюс и минус у каждого элемента.']);
+  add('battery', 'Аккумуляторы 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [0, 0, z1 + 10], [-90, 0, 10], at(turned(batteryObj()), 0, 0, z1), 'Обычный размер AA. Литиевых нет', ['Питание', 'Приклей отсек на дно: тяжёлое внизу.', 'отсек, 4 аккумулятора AA', 'Проверь плюс и минус у каждого элемента.']);
   const el = grp(at(brainObj(), -14, 0, 0), at(pcaObj(), 18, 0, -4)); add('brain', 'Контроллер и плата моторов', '58 × 62 × 13 мм', 'buy', 19, [0, 0, z1 + 32], [-90, 0, 60], at(el, -2, 0, z1 + 33), 'ESP32 хранит программу, PCA9685 управляет моторами', ['Платы', 'Поставь платы на полочку над батареями.', 'ESP32, плата PCA9685, вспененный скотч']);
   wiring(K, [[[10, 20, z1 + 30], [30, 34, z1 + 16], [8, 32, zb - 4]], [[10, -20, z1 + 30], [30, -34, z1 + 16], [8, -32, zb - 4]], [[0, 0, z1 + 38], [24, 0, z1 + 50], [32, 0, z1 + 44]]]);
   const fc = grp(across(fr.g, paint, X / 2 - 1.5, 0), at(sensorObj(), X / 2 - 2, 0, 42), boxM(1.4, 30, 4, mat('#ef8432', 0.5), X / 2 - 1.6, 0, 22));
@@ -577,19 +582,19 @@ function makeBiped(cfg) {
 
 /* ---------- змея ---------- */
 function makeSnake(cfg) {
-  const K = frame0(cfg), { add, cut, P, paint } = K, n = { s: 3, m: 4, l: 6 }[cfg.wheels], len = [54, ...Array(n).fill(46), 62, 72], M = len.length, zp = 15, Lt = len.reduce((a, b) => a + b, 0), mods = len.map(() => []);
+  const K = frame0(cfg), { add, cut, P, paint } = K, n = { s: 3, m: 4, l: 6 }[cfg.wheels], len = [54, ...Array(n).fill(46), 62, 80], M = len.length, zp = 15, Lt = len.reduce((a, b) => a + b, 0), mods = len.map(() => []);
   const each = f => { const g = new THREE.Group(); len.forEach((l, i) => { const o = f(i, l); if (o) { const q = grp(o); g.add(q); mods[i].push(q); } }); return g; };
-  const cart = (id, name, k, l, w) => cut(id, name, k, rrect(l, w, 9), [circle(3.4, l / 2 - 6, 0, 20), circle(3.4, 6 - l / 2, 0, 20)], true), c1 = cart('bottom', 'Звено', n + 1, 40, 44), c2 = cart('bottom2', 'Звено с платой', 1, 58, 44), c3 = cart('bottom3', 'Звено с питанием', 1, 68, 62), of = i => i === M - 1 ? c3 : i === M - 2 ? c2 : c1;
+  const cart = (id, name, k, l, w) => cut(id, name, k, rrect(l, w, 9), [circle(3.4, l / 2 - 6, 0, 20), circle(3.4, 6 - l / 2, 0, 20)], true), c1 = cart('bottom', 'Звено', n + 1, 40, 44), c2 = cart('bottom2', 'Звено с платой', 1, 58, 44), c3 = cart('bottom3', 'Звено с питанием', 1, 76, 66), of = i => i === M - 1 ? c3 : i === M - 2 ? c2 : c1;
   add('bottom', `Звенья, ${M} шт.`, '40 × 44 × 3 мм', 'laser', (n + 1) * c1.m + c2.m + c3.m, [0, 0, zp], [0, 0, 0], each(i => at(new THREE.Mesh(of(i).g, DARK()), 0, 0, zp)), K.note, ['Звенья', 'Разложи звенья в ряд: голова, туловище, плата, питание.', M + ' звеньев']);
   const wg = solid({ base: circle(11, 0, 0, 40), holes: [circle(1.7, 0, 0, 20)], t: 5 }), wp = gps(P, 'wheel', 'Колёсико', 2 * M, wg, 0.6), spin = [];
-  add('wheel', `Колёсики, ${2 * M} шт.`, 'Ø 24 × 5 мм', 'print', 2 * M * (wp.mass + 1.5), [0, 0, 12], [0, 0, -30], each(i => { const o = new THREE.Group(), y = of(i) === c3 ? 34 : 25; for (const s of [1, -1]) { const w = grp(cyl(12, 5, RUB(), 'y'), cyl(7, 5.6, PRINT(), 'y'), boxM(3, 5.8, 12, DARK())); w.position.set(0, s * y, 12); o.add(w); spin.push(w); } o.add(cyl(1.5, 2 * y, STEEL(), 'y', 0, 0, 12)); return o; }), 'Катятся вперёд, но не скользят вбок. Поэтому змея и ползёт', ['Колёсики', 'Надень на каждую ось два колёсика с резинкой. Они должны крутиться легко.', 2 * M + ' колёсиков, оси, резинки']);
+  add('wheel', `Колёсики, ${2 * M} шт.`, 'Ø 24 × 5 мм', 'print', 2 * M * (wp.mass + 1.5), [0, 0, 12], [0, 0, -30], each(i => { const o = new THREE.Group(), y = of(i) === c3 ? 37 : 25; for (const s of [1, -1]) { const w = grp(cyl(12, 5, RUB(), 'y'), cyl(7, 5.6, PRINT(), 'y'), boxM(3, 5.8, 12, DARK())); w.position.set(0, s * y, 12); o.add(w); spin.push(w); } o.add(cyl(1.5, 2 * y, STEEL(), 'y', 0, 0, 12)); return o; }), 'Катятся вперёд, но не скользят вбок. Поэтому змея и ползёт', ['Колёсики', 'Надень на каждую ось два колёсика с резинкой. Они должны крутиться легко.', 2 * M + ' колёсиков, оси, резинки']);
   add('servo', `Сервомоторы, ${M - 1} шт.`, '23 × 12 × 29 мм', 'buy', (M - 1) * SERVO.mass, [0, 0, 28], [0, 0, 34], each((i, l) => { if (!i) return; const o = servoObj(); o.position.set(l / 2 - 4, 0, zp + 30); return grp(o, boxM(26, 12, 2.5, PRINT(), l / 2 + 6, 0, zp + 33)); }), 'По одному на сустав, поворачивают соседние звенья', ['Суставы', 'Поставь на каждое звено сервомотор и соедини его скобой с соседом впереди.', M - 1 + ' сервомоторов, скобы']);
   gps(P, 'joint', 'Скоба сустава', M - 1, solid({ base: rrect(34, 12, 3), t: 2.5 }));
   add('brain', 'Контроллер и плата моторов', '62 × 28 × 24 мм', 'buy', 19, [-Lt / 2 + 100, 0, 30], [0, 0, 60], each(i => { if (i !== M - 2) return; const a = brainObj(), b = pcaObj(); a.rotation.z = b.rotation.z = Math.PI / 2; a.position.set(-4, 0, zp + 14); b.position.set(-4, 0, zp + 24); return grp(a, b); }), 'ESP32 хранит программу, PCA9685 управляет суставами', ['Платы', 'Закрепи обе платы на предпоследнем звене.', 'ESP32, плата PCA9685']);
-  add('battery', 'Аккумуляторы 4 × AA с выключателем', '62 × 58 × 19 мм', 'buy', 114, [-Lt / 2 + 36, 0, zp + 12], [-30, 0, 40], each(i => i === M - 1 ? at(batteryObj(), 0, 0, zp + T) : null), 'Обычный размер AA. Литиевых нет', ['Питание', 'Отсек стоит в хвосте.', 'отсек, 4 аккумулятора AA', 'Проверь плюс и минус у каждого элемента.']);
+  add('battery', 'Аккумуляторы 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [-Lt / 2 + 40, 0, zp + 12], [-30, 0, 40], each(i => i === M - 1 ? at(batteryObj(), 0, 0, zp + T) : null), 'Обычный размер AA. Литиевых нет', ['Питание', 'Отсек стоит в хвосте.', 'отсек, 4 аккумулятора AA', 'Проверь плюс и минус у каждого элемента.']);
   add('wires', 'Провода', M + ' шт.', 'buy', 15, [0, 0, 40], [0, 0, 0], each((i, l) => i ? wire([[l / 2, 8, zp + 14], [0, 15, zp + 24], [-l / 2, 8, zp + 14]], ['#e2402c', '#f5b700', '#0f9a93'][i % 3]) : null), 'Идут вдоль тела с запасом, чтобы не натягивались', ['Провода', 'Проложи провода вдоль тела с запасом на изгиб.', 'провода с разъёмами', 'Перед включением сверьте красный и чёрный провода.']);
   // чешуя: арка над звеном
-  const arch = (r, y0) => { const p = []; for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI; p.push(V2(r * Math.cos(a), y0 + r * 0.98 * Math.sin(a))); } for (let i = 20; i >= 0; i--) { const a = i / 20 * Math.PI; p.push(V2((r - 2) * Math.cos(a), y0 + (r - 2) * 0.98 * Math.sin(a))); } return p; }, sc = solid({ base: arch(23, 0), t: 34 }), sb = solid({ base: arch(23, 0), t: 52 }), sq = solid({ base: arch(33, 0), t: 62 });
+  const arch = (r, y0) => { const p = []; for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI; p.push(V2(r * Math.cos(a), y0 + r * 0.98 * Math.sin(a))); } for (let i = 20; i >= 0; i--) { const a = i / 20 * Math.PI; p.push(V2((r - 2) * Math.cos(a), y0 + (r - 2) * 0.98 * Math.sin(a))); } return p; }, sc = solid({ base: arch(23, 0), t: 34 }), sb = solid({ base: arch(23, 0), t: 52 }), sq = solid({ base: arch(36, 0), t: 70 });
   const p1 = gps(P, 'scale', 'Чешуя', n + 0, sc, 0.8), p2 = gps(P, 'scale2', 'Чешуя над платой', 1, sb, 0.8), p3 = gps(P, 'scale3', 'Чешуя хвоста', 1, sq, 0.8);
   add('shell', `Чешуя, ${n + 2} шт.`, '34 × 46 × 23 мм', 'print', n * p1.mass + p2.mass + p3.mass, [-10, 0, 34], [0, 0, 100], each(i => { if (!i) return; const g = i === M - 1 ? sq : i === M - 2 ? sb : sc, t = i === M - 1 ? 62 : i === M - 2 ? 52 : 34, m = across(g, i % 2 ? paint : PLY()); m.position.set(-t / 2, 0, zp + (i < M - 2 ? 14 : 3)); if (i === M - 2) m.position.z = zp + 10; m.userData.smooth = true; return m; }), 'Печатает 3D-принтер. Закрывает моторы и провода', ['Чешуя', 'Защёлкни арки на звеньях.', n + 2 + ' арок']);
   const hs = solid({ base: strip([[-20, 0], [6, 0], [30, 0]], [46, 52, 26]).map(p => p), t: 4 }), hp = gps(P, 'head', 'Голова', 2, hs, 0.8);
@@ -600,13 +605,13 @@ function makeSnake(cfg) {
   const animate = s => { const w = hump(s.trick), A = 0.42 + 0.2 * s.amp, k = (s.gr - s.gl) * 0.0022 * s.amp + w * 5.2 / Lt, th = q => A * (1 - w) * Math.sin(2 * Math.PI * (q + s.ph) / lam) + k * q; let x = 0, y = 0, q = Lt / 2; const pos = [];
     for (const l of len) { let a = 0; for (let j = 0; j < 4; j++) { const t = th(q - l / 8); x -= Math.cos(t) * l / 8; y -= Math.sin(t) * l / 8; if (j === 1) a = [x, y]; x -= Math.cos(t) * l / 8; y -= Math.sin(t) * l / 8; q -= l / 4; } pos.push([(a[0] + a[0]) / 2, a[1], th(q + l / 2)]); }
     const mx = pos.reduce((a, p) => a + p[0], 0) / M, my = pos.reduce((a, p) => a + p[1], 0) / M; pos.forEach(([a, b, t], i) => mods[i].forEach(o => { o.position.x = a - mx; o.position.y = b - my; o.rotation.z = t; })); spin.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / 12; }); if (flag) flag.rotation.z = 0.25 * Math.sin(s.t * 5); };
-  return done(K, { plateZ: zp, xF: Lt / 2 - 20, cx: -Lt / 2 + 20, half: 40, front: Lt / 2 + 12, nose: Lt / 2 + 14, tail: Lt / 2, hw: 40, halfT: 52, vmax: 95 + n * 5, servo: true, legs: 0, joints: M - 1, lieS: 0.5, pull: () => 2.4, zoom: 1.18 + (n - 3) * 0.16, mid: -18, buy: servoBuy(M - 1).concat([[lamp ? 'Фонарь-светодиод' : 'Флажок и стойка', lamp ? 5000 : 3000, 'est']]), animate });
+  return done(K, { plateZ: zp, xF: Lt / 2 - 20, cx: -Lt / 2 + 20, half: 43, front: Lt / 2 + 12, nose: Lt / 2 + 14, tail: Lt / 2, hw: 43, halfT: 52, vmax: 95 + n * 5, servo: true, legs: 0, joints: M - 1, lieS: 0.5, pull: () => 2.4, zoom: 1.18 + (n - 3) * 0.16, mid: -18, buy: servoBuy(M - 1).concat([[lamp ? 'Фонарь-светодиод' : 'Флажок и стойка', lamp ? 5000 : 3000, 'est']]), animate });
 }
 
 /* ---------- луноход ---------- */
 function makeMoon(cfg) {
   const K = frame0(cfg), { add, cut, P, paint } = K, W = WHEELS[cfg.wheels], r = W.d / 2, X = W.d + 14, zb = r + 30, ya = 52, yw = ya + 8 + W.w / 2;
-  const D = deck(K, rrect(164, 92, 16), [70, 38], zb, { bat: -34, brain: 26 });
+  const D = deck(K, rrect(164, 92, 16), [70, 38], zb, { bat: -34, brain: 26, holes: [rect(67, -8, 78, 8)] });
   add('driver', 'Плата моторов TB6612', '20 × 20 × 4 мм', 'buy', 4, [56, 0, D.z1 + 4], [40, 0, 60], at(driverObj(), 56, 0, D.z1 + 5), 'Подаёт ток на моторы по команде контроллера', ['Плата моторов', 'Приклей плату рядом с контроллером.', 'плата TB6612, вспененный скотч']);
   const rk = cut('rocker', 'Большой рычаг', 2, strip([[X, 0], [X * 0.5, 30], [-X * 0.5, 26]], [16, 17, 13]), [circle(5.2, X, 0, 24), circle(1.7, 4, 28.5, 20), circle(1.7, -X * 0.5, 26, 20)]), bg = cut('bogie', 'Малый рычаг', 2, strip([[0, 0], [-X * 0.5, 26], [-X, 0]], [15, 15, 15]), [circle(5.2, 0, 0, 24), circle(1.7, -X * 0.5, 26, 20), circle(5.2, -X, 0, 24)]);
   const ro = new THREE.Group(); for (const s of [1, -1]) ro.add(at(upright(rk.g, PLY()), 0, s * ya + 1.5, r), at(upright(bg.g, PLY()), 0, s * (ya - 4) + 1.5, r), cyl(4, 12, STEEL(), 'y', 4, s * (ya - 3), r + 28.5), cyl(3.4, 12, STEEL(), 'y', -X * 0.5, s * (ya - 2), r + 26));
@@ -617,40 +622,41 @@ function makeMoon(cfg) {
   wiring(K, xs.flatMap(x => [1, -1].map(s => [[56, s * 5, D.z1 + 4], [(x + 40) / 2, s * 30, D.z1 + 14], [x * 0.8, s * 40, zb - 6]])));
   let wp; if (W.printed) { wp = wheelPart(W, 6); P.push(wp); } const wo = new THREE.Group(); for (const x of xs) for (const s of [1, -1]) wo.add(at(wheelObj(W, wp && wp.g), x, s * yw, r));
   add('wheel', 'Колёса, 6 шт.', 'Ø ' + W.d + ' × ' + W.w + ' мм', W.printed ? 'print' : 'buy', W.printed ? 6 * (wp.mass + 3) : 204, [0, 0, r], [0, 0, 0], wo, 'Крутятся все шесть, поэтому робот тянет даже на песке', ['Колёса', 'Насади шесть колёс на валы до упора.', '6 колёс Ø' + W.d]);
-  let cargo, dish, pan;
+  let cargo, dish, pan, gad;
   if (cfg.tool === 'panel') { pan = new THREE.Group(); pan.add(boxM(112, 78, 3, mat('#1d2f52', 0.25, 0.4)), boxM(116, 82, 2, STEEL(), 0, 0, -1.6)); for (let i = -2; i <= 2; i++) pan.add(boxM(0.9, 78, 0.4, STEEL(), i * 18.6, 0, 1.7)); for (const y of [-19, 0, 19]) pan.add(boxM(112, 0.9, 0.4, STEEL(), 0, y, 1.7)); pan.position.set(-22, 0, D.z3 + 28);
     dish = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 12, 0, Math.PI * 2, 0, 0.95), new THREE.MeshStandardMaterial({ color: '#e4e6e5', roughness: 0.4, side: THREE.DoubleSide })); b.rotation.z = Math.PI / 2 + 0.5; b.position.set(16, 0, 8); dish.add(b, cyl(1, 16, STEEL(), 'x', 8, 0, 4), at(new THREE.Mesh(new THREE.SphereGeometry(2.6), mat('#ef8432')), 14, 0, 7)); dish.position.set(58, 0, D.z3 + 52);
     add('tool', 'Антенна и солнечная панель', '116 × 82 мм, мачта 60 мм', 'buy', 62, [-8, 0, D.z3 + 26], [0, 0, 130], grp(cyl(4, 26, PRINT(), 'z', -22, 0, D.z3 + 13), pan, cyl(2.4, 52, STEEL(), 'z', 58, 0, D.z3 + 26), dish), 'Панель учебная: показывает, сколько вокруг света. Антенна для вида', ['Антенна и панель', 'Прикрути стойку панели и мачту к верхней плите.', 'панель, стойка, мачта, 4 винта']); gps(P, 'tool', 'Стойка и тарелка', 1, solid({ base: circle(20, 0, 0, 60), t: 6 }), 0.5); }
+  else if (GADGET[cfg.tool]) { const G = GADGET[cfg.tool], g = solid(G.stand()), o = grp(new THREE.Mesh(g, PRINT())); gad = gadget(cfg.tool, o); gps(P, 'tool', 'Стойка', 1, g); cargo = { mass: 0, com: [20, 0, D.z3] };
+    add('tool', TOOLS[cfg.tool].name, G.size, 'print', P.at(-1).mass + gad.mass, [20, 0, D.z3 + 34], [0, 0, 130], at(o, 20, 0, D.z3), G.note, G.step); }
   else cargo = cargoGear(K, cfg.tool, 110, 78, D.z3);
   const kg0 = 0.06, wmax = 100 / 60 * 2 * Math.PI, half = yw;
-  const animate = s => { const w = hump(s.trick); wo.children.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / r; }); if (dish) { dish.rotation.z = w * Math.sin(s.trick * Math.PI * 2) * 2.4 + 0.15 * Math.sin(s.t * 0.8); pan.rotation.set(0.42 * w * Math.sin(s.trick * 9), -0.3 * (1 - w), 0); } };
+  const animate = s => { const w = hump(s.trick); wo.children.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / r; }); if (gad) gad.animate(s); if (dish) { dish.rotation.z = w * Math.sin(s.trick * Math.PI * 2) * 2.4 + 0.15 * Math.sin(s.t * 0.8); pan.rotation.set(0.42 * w * Math.sin(s.trick * 9), -0.3 * (1 - w), 0); } };
   const R = done(K, { cargo, plateZ: zb, xF: X, cx: -X, half, front: 90, nose: Math.max(92, X + r), tail: Math.max(84, X + r), hw: 60, halfT: yw + W.w / 2, r, vmax: 0.85 * wmax * r, pull: kg => 6 * kg0 / (r / 1000) / (kg * 9.81 * 0.224), zoom: 1.4 + (r - 32) * 0.012, mid: 22 + (r - 32) * 0.6 + (cfg.tool === 'pot' ? 26 : 0),
-    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * 25000, 'est'], ['Плата моторов TB6612', 20000, 'ad', 'electron.uz'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 18000, 'est'] : ['Колёса Ø65, 6 шт.', 30000, 'ad', 'electron.uz, 5 000 за штуку'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', 45000, 'est']] : [])], animate });
-  R.W = W; return R;
+    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], ['Макетка на 170 точек и конденсатор', COST.board, 'est'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', 45000, 'est']] : []), ...(gad ? gad.buy : [])], animate });
+  R.W = W; if (gad?.eye) R.eye = () => gad.eye(20, D.z3); return R;
 }
-/* ---------- Джон: витринный робот ----------
-   Шестиколёсное шасси лунохода, на нём корпус с экраном, две руки с клешнями и голова, которая крутится и кивает.
-   Эскиз: крепления, запас сервомоторов и питание на железе не проверены. */
-KINDS.jon = { name: 'Джон', short: 'Голова, руки, 6 колёс', job: 'ездит, осматривается и машет рукой', tools: ['arms'], tab: 'Колёса', sizes: KINDS.moon.sizes, trick: 'помахать рукой', make: makeJon };
+
+/* ---------- Джон ----------
+   Шасси лунохода, на нём корпус с экраном, две руки и голова. Тот же робот стоит на главной странице сайта. */
 function makeJon(cfg) {
   const K = frame0(cfg), { add, cut, P, paint } = K, W = WHEELS[cfg.wheels], r = W.d / 2, X = W.d + 14, zb = r + 26, ya = 52, yw = ya + 8 + W.w / 2;
   K.dark = true; const WHITE = mat('#e6e8e7', 0.45), INK = mat('#17191b', 0.35), GLOW = mats.jonGlow ||= new THREE.MeshStandardMaterial({ color: '#8fe9ff', emissive: '#39c8ee', emissiveIntensity: 1.5 }), HOT = mats.jonHot ||= new THREE.MeshStandardMaterial({ color: '#ff9a4d', emissive: '#ff6a1a', emissiveIntensity: 1.2 });
-  const side = (o, s, y, y1, x = o.position.x, z = o.position.z, pull = 40) => { o.userData.side = { s, y, y1, x: o.position.x, z: o.position.z, x1: x, z1: z, pull }; o.position.y = s * y; return o; }; // y1, x1, z1: место в коробке
+  const side = (o, s, y) => { o.position.y = s * y; return o; };
   const shell = (w, h, rad, deep, wall, holes) => solid({ base: rrect(w, h, rad), holes, t: 2.4, boss: rrect(w - 0.4, h - 0.4, rad - 0.2), inner: rrect(w - 2 * wall, h - 2 * wall, rad - wall), h: deep });
   const front = (g, m) => { const o = new THREE.Mesh(g, m); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0))); return o; }; // лицо смотрит вперёд
 
   // шасси
   const D = deck(K, rrect(164, 92, 18), [70, 38], zb, { bat: -34, brain: 26 });
-  add('driver', 'Плата моторов TB6612', '20 × 20 × 4 мм', 'buy', 4, [56, 0, D.z1 + 4], [40, 0, 60], at(driverObj(), 56, 0, D.z1 + 5), 'Подаёт ток на моторы колёс');
+  add('driver', 'Плата моторов TB6612', '20 × 20 × 4 мм', 'buy', 4, [56, 0, D.z1 + 4], [40, 0, 60], at(driverObj(), 56, 0, D.z1 + 5), 'Подаёт ток на моторы колёс', ['Плата моторов', 'Приклей плату рядом с контроллером.', 'плата TB6612, вспененный скотч']);
   const rk = cut('rocker', 'Большой рычаг', 2, strip([[X, 0], [X * 0.5, 26], [-X * 0.5, 22]], [18, 19, 14]), [circle(5.2, X, 0, 24), circle(1.7, 4, 24.5, 20), circle(1.7, -X * 0.5, 22, 20)]), bg = cut('bogie', 'Малый рычаг', 2, strip([[0, 0], [-X * 0.5, 22], [-X, 0]], [17, 16, 17]), [circle(5.2, 0, 0, 24), circle(1.7, -X * 0.5, 22, 20), circle(5.2, -X, 0, 24)]);
-  const ro = new THREE.Group(); for (const s of [1, -1]) { const q = grp(at(upright(rk.g, paint), 0, 1.5, r), at(upright(bg.g, PLY()), 0, -s * 4 + 1.5, r), cyl(4, 12, STEEL(), 'y', 4, -s * 3, r + 24.5), cyl(3.4, 12, STEEL(), 'y', -X * 0.5, -s * 2, r + 22)); ro.add(side(q, s, ya, 7)); }
-  add('cheek', 'Рычаги подвески, 4 шт.', mm(X * 1.5 + 16, 42, T), 'laser', 2 * (rk.m + bg.m) + 12, [0, 0, r + 16], [0, 0, -34], ro, 'Качаются сами, поэтому все шесть колёс достают до земли');
-  const mo = new THREE.Group(), xs = [X, 0, -X]; xs.forEach((x, i) => { for (const s of [1, -1]) mo.add(side(at(grp(boxM(12, 10, 10, mat('#c9a02a', 0.35, 0.7)), cyl(5.6, 15, STEEL(), 'y', 0, -s * 12, 0), cyl(1.5, 14, STEEL(), 'y', 0, s * 10, 0)), x, 0, r), s, ya - 8, 16, (1 - i) * 16, r, 0)); });
-  add('motor', 'Моторы N20, 6 шт.', '24 × 12 × 10 мм', 'buy', 60, [0, 0, r], [0, 0, -66], mo, 'Маленькие моторы с металлическим редуктором, по одному на колесо');
+  const ro = new THREE.Group(); for (const s of [1, -1]) { const q = grp(at(upright(rk.g, paint), 0, 1.5, r), at(upright(bg.g, PLY()), 0, -s * 4 + 1.5, r), cyl(4, 12, STEEL(), 'y', 4, -s * 3, r + 24.5), cyl(3.4, 12, STEEL(), 'y', -X * 0.5, -s * 2, r + 22)); ro.add(side(q, s, ya)); }
+  add('cheek', 'Рычаги подвески, 4 шт.', mm(X * 1.5 + 16, 42, T), 'laser', 2 * (rk.m + bg.m) + 12, [0, 0, r + 16], [0, 0, -34], ro, 'Качаются сами, поэтому все шесть колёс достают до земли', ['Подвеска', 'Соедини большой и малый рычаг винтом и закрепи их по бокам. Они должны свободно качаться.', '4 рычага, 4 винта M3 с гайками']);
+  const mo = new THREE.Group(), xs = [X, 0, -X]; for (const x of xs) for (const s of [1, -1]) mo.add(side(at(grp(boxM(12, 10, 10, mat('#c9a02a', 0.35, 0.7)), cyl(5.6, 15, STEEL(), 'y', 0, -s * 12, 0), cyl(1.5, 14, STEEL(), 'y', 0, s * 10, 0)), x, 0, r), s, ya - 8));
+  add('motor', 'Моторы N20, 6 шт.', '24 × 12 × 10 мм', 'buy', 60, [0, 0, r], [0, 0, -66], mo, 'Маленькие моторы с металлическим редуктором, по одному на колесо', ['Моторы', 'Закрепи шесть моторов на концах рычагов, валами наружу.', '6 моторов N20, 6 скоб']);
   D.top();
   let wp; if (W.printed) { wp = wheelPart(W, 6); P.push(wp); }
-  const wo = new THREE.Group(); xs.forEach((x, i) => { for (const s of [1, -1]) wo.add(side(at(wheelObj(W, wp && wp.g), x, 0, r), s, yw, [40, 13, 13][i] * (i === 1 ? 1 : 1), i === 0 ? 0 : i === 1 ? 0 : 68, r, 45)); });
-  add('wheel', 'Колёса, 6 шт.', 'Ø ' + W.d + ' × ' + W.w + ' мм', W.printed ? 'print' : 'buy', W.printed ? 6 * (wp.mass + 3) : 204, [0, 0, r], [0, 0, 0], wo, 'Крутятся все шесть');
+  const wo = new THREE.Group(); for (const x of xs) for (const s of [1, -1]) wo.add(side(at(wheelObj(W, wp && wp.g), x, 0, r), s, yw));
+  add('wheel', 'Колёса, 6 шт.', 'Ø ' + W.d + ' × ' + W.w + ' мм', W.printed ? 'print' : 'buy', W.printed ? 6 * (wp.mass + 3) : 204, [0, 0, r], [0, 0, 0], wo, 'Крутятся все шесть', ['Колёса', 'Насади шесть колёс на валы до упора.', '6 колёс Ø' + W.d]);
 
   // корпус с экраном
   const z3 = D.z3, bw = 86, bh = 62, bd = 56, zc = z3 + bh / 2 + 1, bx = 4;
@@ -658,18 +664,18 @@ function makeJon(cfg) {
   const lid = cut('back', 'Задняя крышка', 1, rrect(bw - 5, bh - 5, 10), [oblong(34, 4, 0, 10), oblong(34, 4, 0, 0), oblong(34, 4, 0, -10)]);
   const pulse = new THREE.Group(); [-9, -6, -3, 0, 3, 6, 9].forEach((y, i) => pulse.add(boxM(0.5, 1.7, 9, GLOW, 0, y, 0)));
   const body = grp(at(front(bgm, paint), bd / 2, 0, 0), at(across(lid.g, PLY()), -bd / 2, 0, 0), boxM(3, 33, 21, INK, bd / 2 - 0.4, 0, 9), at(pulse, bd / 2 + 1.3, 0, 9), cyl(3, 3, HOT, 'x', bd / 2, -14, -14), cyl(3, 3, WHITE, 'x', bd / 2, 0, -14), cyl(3, 3, GLOW, 'x', bd / 2, 14, -14), cyl(20, 3, INK, 'z', 0, 0, bh / 2 + 1), at(pcaObj(), -8, 0, -bh / 2 + 4));
-  add('body', 'Корпус с экраном', mm(bw, bd, bh), 'print', bp.mass + lid.m + 9 + 8, [bx, 0, zc], [0, 0, 130], at(body, bx, 0, zc), 'Внутри плата сервомоторов, на груди маленький экран');
+  add('body', 'Корпус с экраном', mm(bw, bd, bh), 'print', bp.mass + lid.m + 9 + 8, [bx, 0, zc], [0, 0, 130], at(body, bx, 0, zc), 'Внутри плата сервомоторов, на груди маленький экран', ['Корпус', 'Вставь в корпус плату сервомоторов и экран, закрой заднюю крышку и прикрути корпус к верхней плите.', 'корпус, крышка, плата PCA9685, экран, 6 винтов M3 × 10']);
 
   // руки: согнутый рычаг из двух пластин, на конце клешня
-  const EL = [10, -44], WR = [50, -52], link = cut('arm', 'Пластина руки', 4, strip([[0, 0], EL, WR], [24, 18, 14]), [circle(3.6, 0, 0, 24), circle(1.6, 7, 0, 16), circle(1.6, -7, 0, 16), oblong(16, 5, 5.5, -22)].map(h => h)), fing = cut('finger', 'Палец клешни', 8, strip([[0, 0], [9, -12], [4, -32]], [9, 8, 6]), [circle(1.6, 0, 0, 16)]);
+  const EL = [10, -44], WR = [50, -52], link = cut('arm', 'Пластина руки', 4, strip([[0, 0], EL, WR], [24, 18, 14]), [circle(3.6, 0, 0, 24), circle(1.6, 7, 0, 16), circle(1.6, -7, 0, 16), oblong(16, 5, 5.5, -22)]), fing = cut('finger', 'Палец клешни', 8, strip([[0, 0], [9, -12], [4, -32]], [9, 8, 6]), [circle(1.6, 0, 0, 16)]);
   const arms = new THREE.Group(), jaws = [], ys = bw / 2 + 12, zs = zc + 15;
   for (const s of [1, -1]) {
     const a = grp(upright(link.g, paint, 6), upright(link.g, paint, -6), cyl(14, 5, INK, 'y', 0, s * 10, 0), cyl(8.5, 2, HOT, 'y', 0, s * 13, 0), cyl(5.5, 14, STEEL(), 'y', 0, -s * 8, 0), cyl(3, 12, STEEL(), 'y', EL[0], 0, EL[1])), h = at(new THREE.Group(), WR[0], 0, WR[1]);
     h.rotation.y = -Math.PI / 2; h.add(boxM(22, 26, 10, INK, 0, 0, -3), cyl(6, 3, STEEL(), 'z', 0, 0, -9));
     for (const k of [1, -1]) { const q = new THREE.Group(); for (const x of [-5, 5]) { const m = across(fing.g, PLY(), x, 0); if (k < 0) m.scale.x = -1; q.add(m); } q.add(boxM(13, 3, 9, RUB(), 0, k * 3.4, -30)); q.position.set(0, k * 6, -10); h.add(q); jaws.push([q, k]); }
-    a.add(h); arms.add(side(a, s, ys, 17));
+    a.add(h); arms.add(side(a, s, ys));
   }
-  add('arms', 'Две руки с клешнями', mm(112, 26, 76), 'laser', 4 * link.m + 8 * fing.m + 4 * SERVO.mass + 24, [bx + 26, 0, zs - 34], [0, 0, 130], at(arms, bx, 0, zs), 'В каждой по два сервомотора: плечо и клешня');
+  add('arms', 'Две руки с клешнями', mm(112, 26, 76), 'laser', 4 * link.m + 8 * fing.m + 4 * SERVO.mass + 24, [bx + 26, 0, zs - 34], [0, 0, 130], at(arms, bx, 0, zs), 'В каждой по два сервомотора: плечо и клешня', ['Руки', 'Собери каждую руку из двух пластин, на конец поставь клешню. Насади руки на валы по бокам корпуса.', '4 пластины, 8 пальцев, 4 сервомотора', 'Не крути руки силой: внутри сервомотора мелкие шестерни.']);
 
   // голова
   const hw = 80, hh = 46, hd = 42, zn = zc + bh / 2 + 2, zh = zn + 14 + hh / 2, head = new THREE.Group();
@@ -678,22 +684,21 @@ function makeJon(cfg) {
   for (const s of [1, -1]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(10.4, 1.3, 12, 40), GLOW); ring.rotation.y = Math.PI / 2; ring.position.set(hd / 2 + 2.6, s * 13, 1); head.add(ring, cyl(11, 6, INK, 'y', 0, s * (hw / 2 + 2), 0), cyl(6.5, 3, paint, 'y', 0, s * (hw / 2 + 6), 0)); }
   const ant = grp(cyl(1.3, 30, STEEL(), 'z', 0, 0, 15), at(new THREE.Mesh(new THREE.SphereGeometry(4.4, 24, 16), HOT), 0, 0, 32), cyl(4, 4, INK, 'z', 0, 0, 1)); ant.position.set(-6, 26, hh / 2); head.add(ant);
   const neck = grp(cyl(13, 5, STEEL(), 'z', 0, 0, 3), cyl(8, 10, INK, 'z', 0, 0, 9), boxM(24, 13, 9, mat('#2f4f73', 0.45), -3, 0, 12)); 
-  add('neck', 'Шея, 2 сервомотора', '34 × 26 × 18 мм', 'buy', 26, [bx, 0, zn + 8], [0, 0, 176], at(neck, bx, 0, zn), 'Один поворачивает голову, второй кивает');
-  add('head', 'Голова с глазами-датчиком', mm(hw, hd, hh), 'print', hp.mass + cap.m + 9 + 6, [bx, 0, zh], [0, 0, 226], at(head, bx, 0, zh), 'Глаза это датчик расстояния: робот видит препятствие');
+  add('neck', 'Шея, 2 сервомотора', '34 × 26 × 18 мм', 'buy', 26, [bx, 0, zn + 8], [0, 0, 176], at(neck, bx, 0, zn), 'Один поворачивает голову, второй кивает', ['Шея', 'Прикрути два сервомотора сверху корпуса: нижний поворачивает, верхний кивает.', '2 сервомотора, скоба, 4 винта']);
+  add('head', 'Голова с глазами-датчиком', mm(hw, hd, hh), 'print', hp.mass + cap.m + 9 + 6, [bx, 0, zh], [0, 0, 226], at(head, bx, 0, zh), 'Глаза это датчик расстояния: робот видит препятствие', ['Голова', 'Вставь датчик в глаза, закрой затылок и насади голову на шею.', 'голова, затылок, датчик HC-SR04, антенна']);
   wiring(K, xs.flatMap(x => [1, -1].map(s => [[56, s * 5, D.z1 + 4], [(x + 40) / 2, s * 30, D.z1 + 14], [x * 0.8, s * 40, zb - 6]])));
 
-  // k от 0 до 1: сколько жизни в движениях (в разобранном виде он замирает)
-  const animate = ({ t = 0, k = 1, ride = 0 }) => {
-    const u = (t % 9) / 9, hi = u < 0.42 ? hump(u / 0.42) : 0, look = Math.sin(t * 0.7) * 0.4 + Math.sin(t * 1.7) * 0.08; // раз в 9 секунд машет
-    head.rotation.set(0, k * (0.05 * Math.sin(t * 1.3) - 0.1 * hi), k * look * (1 - 0.6 * ride));
-    const [L, Rr] = arms.children, sw = Math.sin(t * 2.2) * 0.1;
-    L.rotation.y = -k * (0.2 + sw * (1 + ride) + hi * (2.0 + 0.32 * Math.sin(t * 9))); Rr.rotation.y = -k * (0.2 - sw * (1 + ride));
-    jaws.forEach(([q, s], i) => { q.rotation.x = -s * (0.12 + k * (i < 2 ? 0.3 * hi * (1 + Math.sin(t * 9)) / 2 : 0.1 * (1 + Math.sin(t * 1.1)))); });
-    pulse.children.forEach((b, i) => { b.scale.z = 0.35 + k * 0.65 * Math.abs(Math.sin(t * 3 + i * 0.9)); });
+  const animate = s => {
+    const hi = hump(s.trick), q = s.trick * 24, look = Math.sin(s.t * 0.7) * 0.4 * (1 - 0.6 * s.amp), sw = 0.1 * s.amp * Math.sin(s.t * 2.2), [L, Rr] = arms.children;
+    wo.children.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / r; });
+    head.rotation.set(0, 0.05 * Math.sin(s.t * 1.3) - 0.1 * hi, look * (1 - hi) + 0.35 * hi);
+    L.rotation.y = -(0.2 + sw + hi * (2 + 0.32 * Math.sin(q))); Rr.rotation.y = -(0.2 - sw);
+    jaws.forEach(([o, k], i) => { o.rotation.x = -k * (0.2 + (i < 2 ? 0.3 * hi * (1 + Math.sin(q)) / 2 : 0)); });
+    pulse.children.forEach((b, i) => { b.scale.z = 0.35 + 0.65 * Math.abs(Math.sin(s.t * 3 + i * 0.9)); });
   };
   const wmax = 100 / 60 * 2 * Math.PI;
   const R = done(K, { servo: true, plateZ: zb, xF: X, cx: -X, half: yw, front: 90, nose: X + r, tail: X + r, hw: 60, halfT: yw + W.w / 2, r, vmax: 0.85 * wmax * r, pull: kg => 6 * 0.06 / (r / 1000) / (kg * 9.81 * 0.224), zoom: 1.7, mid: 70,
-    buy: [['Моторы N20 с редуктором, 6 шт.', 150000, 'est'], ['Плата моторов TB6612', 20000, 'ad', 'electron.uz'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 18000, 'est'] : ['Колёса Ø65, 6 шт.', 30000, 'ad', 'electron.uz, 5 000 за штуку'], ...servoBuy(6), ['Экран на грудь 0,96 дюйма', 35000, 'est'], ['Светодиоды и антенна', 10000, 'est']], animate });
+    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], ['Макетка на 170 точек и конденсатор', COST.board, 'est'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...servoBuy(6), ['Экран на грудь 0,96 дюйма', COST.oled, 'ad'], ['Светодиоды и антенна', COST.leds, 'est']], animate });
   R.W = W; return R;
 }
 Object.assign(window, { buildRobot, boxM, mat, edgeMat, TOOLS });

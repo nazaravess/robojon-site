@@ -171,7 +171,8 @@ function toCode(prog, name, S, cfg = { kind: 'duo', tool: 'tray' }) {
 // Контакты условные, скорость из расчёта: уточним на настоящем роботе.
 const int L1 = 26, L2 = 27, LP = 25;   // левый мотор
 const int R1 = 32, R2 = 33, RP = 14;   // правый мотор
-const int TRIG = 5, ECHO = 18;         // датчик расстояния
+const int STBY = 13;                   // будит плату моторов
+const int TRIG = 5, ECHO = 18;         // датчик на 3,3 В, 5 В испортят плату
 const int FAST = 255, SLOW = 140;      // сила мотора
 const float CM_PER_S = ${n(S.vmax / 10)};         // см в секунду на полной силе
 const float TRACK_CM = ${n(S.track / 10)};         // между колёсами
@@ -204,8 +205,9 @@ float distanceCm() {
 }
 ${GADGET[cfg.tool] ? gadBody(cfg.tool) : cfg.kind === 'duo' ? '' : extraBody(cfg)}
 void setup() {
-  for (int p : {L1, L2, LP, R1, R2, RP, TRIG}) pinMode(p, OUTPUT);
-  pinMode(ECHO, INPUT);${GADGET[cfg.tool] ? `\n  gadget.attach(13); gadget.write(${cfg.tool === 'cam' ? 90 : 20});` : cfg.kind === 'duo' || cfg.kind === 'moon' ? '' : '\n  for (int i = 0; i < JOINTS; i++) joint[i].attach(PIN[i]);\n  rest();'}
+  for (int p : {L1, L2, LP, R1, R2, RP, STBY, TRIG}) pinMode(p, OUTPUT);
+  digitalWrite(STBY, HIGH);
+  pinMode(ECHO, INPUT);${GADGET[cfg.tool] ? `\n  gadget.attach(16); gadget.write(${cfg.tool === 'cam' ? 90 : 20});` : cfg.kind === 'duo' || cfg.kind === 'moon' ? '' : '\n  for (int i = 0; i < JOINTS; i++) joint[i].attach(PIN[i]);\n  rest();'}
   delay(2000);                         // успеть убрать руки
 ${out.join('\n') || '  // программа пустая'}
 }
@@ -231,7 +233,7 @@ function extraHead(c) {
   return `
 #include <ESP32Servo.h>
 const int JOINTS = ${{ crane: 2, jon: 6 }[c.kind] || 3};
-const int PIN[JOINTS] = {${{ crane: '13, 4};           // поворот башни, лебёдка', jon: '13, 4, 23, 19, 21, 22}; // левое плечо и клешня, правое плечо и клешня, поворот головы, кивок' }[c.kind] || '13, 4, 23};       // плечо, локоть, захват'}
+const int PIN[JOINTS] = {${{ crane: '16, 4};           // поворот башни, лебёдка', jon: '16, 4, 23, 19, 21, 22}; // левое плечо и клешня, правое плечо и клешня, поворот головы, кивок' }[c.kind] || '16, 4, 23};       // плечо, локоть, захват'}
 Servo joint[JOINTS];
 void slow(int i, int to) {             // плавно, чтобы груз не качался
   for (int a = joint[i].read(); a != to; a += a < to ? 1 : -1) { joint[i].write(a); delay(12); }
@@ -304,7 +306,8 @@ function walkCode(name, S, c, out) {
 #include <Adafruit_PWMServoDriver.h>
 Adafruit_PWMServoDriver pwm;           // плата на 16 сервомоторов
 const int JOINTS = ${N};
-const int TRIG = 5, ECHO = 18;         // датчик расстояния
+const int STBY = 13;                   // будит плату моторов
+const int TRIG = 5, ECHO = 18;         // датчик на 3,3 В, 5 В испортят плату
 const int FAST = 100, SLOW = 55;       // темп шагов
 const float CM_PER_S = ${n(S.vmax / 10)};         // см в секунду в быстром темпе
 const float TRACK_CM = ${n(S.track / 10)};         // ширина между ногами

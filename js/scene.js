@@ -36,7 +36,7 @@ class Stage {
   }
   robot(cfg) {
     if (this.R) { this.holder.clear(); for (const r of [this.R.root, this.wire]) r.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-    this.R = buildRobot(cfg); this.holder.add(this.R.root);
+    this.R = buildRobot(cfg); this.holder.add(this.R.root); if (cfg.kind === 'jon') this.pairs();
     this.wire = new THREE.Group();
     this.R.root.updateMatrixWorld(true);
     this.R.root.traverse(o => { if (!o.isMesh) return; for (const m of [o.material]) { m.clippingPlanes = [this.pA]; m.clipShadows = true; } if (o.isInstancedMesh) return; const w = new THREE.Mesh(o.geometry, this.wireM); w.matrixAutoUpdate = false; w.matrix.copy(o.matrixWorld); this.wire.add(w); });
@@ -46,6 +46,17 @@ class Stage {
     if (cfg.kind === 'jon') Object.assign(at, { bottom: [-48, -60, 8], top: [-48, -60, 26], body: [-82, -58, 70], head: [20, -58, 72], neck: [-24, -58, 45], battery: [88, -62, 18], brain: [88, -62, 40], driver: [88, -24, 14], motor: [88, 0, 20], arms: [70, 70, 52], wheel: [-62, 46, 42], cheek: [-46, 100, 34] });
     this.slot = {}; for (const p of this.R.parts) { if (!at[p.id]) continue; const c = new THREE.Box3().setFromObject(p.obj).getCenter(new THREE.Vector3()), b = p.obj.position; this.slot[p.id] = [b.x + at[p.id][0] - c.x, b.y + at[p.id][1] - c.y, b.z + at[p.id][2] - c.z]; }
     this.holder.add(this.wire); this.dims(); this.dirty = true; return this.R;
+  }
+  pairs() { // у Джона много парных деталей: куда каждая сдвигается в коробке [y, x, z] и насколько отходит при разборе
+    const part = id => this.R.parts.find(p => p.id === id).obj.children, r = this.R.S.r, set = (o, y1, x1 = o.position.x, z1 = o.position.z, pull = 40) => { const { x, y, z } = o.position; o.userData.side = { s: Math.sign(y), y: Math.abs(y), y1, x, z, x1, z1, pull }; };
+    part('cheek').forEach(o => set(o, 7)); part('arms').forEach(o => set(o, 17));
+    part('motor').forEach((o, i) => set(o, 16, (1 - (i >> 1)) * 16, r, 0));
+    part('wheel').forEach((o, i) => set(o, [40, 13, 13][i >> 1], [0, 0, 68][i >> 1], r, 45));
+  }
+  live(k) { // k от 0 до 1: сколько жизни в движениях, в разобранном виде робот замирает
+    const R = this.R, t = this.t || 0, u = (t % 9) / 9; // раз в 9 секунд машет рукой
+    R.animate({ t, trick: k > 0.99 && u < 0.42 ? u / 0.42 : -1, amp: this.s.ride, ph: 0, L: 0, R: 0, gl: 0, gr: 0, low: 0, grip: 0.6 }, R.root);
+    if (R.cfg.kind === 'jon' && k < 1) for (const p of R.parts) { if (p.id === 'head') { const a = p.obj.rotation; a.set(a.x * k, a.y * k, a.z * k); } if (p.id === 'arms') p.obj.children.forEach(a => { a.rotation.y *= k; }); }
   }
   dims() {
     if (this.dimG) this.scene.remove(this.dimG);
@@ -60,7 +71,7 @@ class Stage {
   }
   size(w, h) { if (!w || !h) return; this.w = w; this.h = h; this.ren.setSize(w, h, false); this.cam.aspect = w / h; this.dirty = true; }
   pose() {
-    const s = this.s; this.R.animate?.({ t: this.t || 0, ride: s.ride, k: Math.max(0, Math.min(1, s.solid * 8 - 7, 1 - s.ex * 2.5, 1 - s.box * 5)) });
+    const s = this.s; if (this.R.animate) this.live(Math.max(0, Math.min(1, s.solid * 8 - 7, 1 - s.ex * 2.5, 1 - s.box * 5)));
     const cut = -190 + 380 * s.solid; // pA оставляет всё, что левее границы
     this.pA.set(new THREE.Vector3(-1, 0, 0), cut); this.pB.set(new THREE.Vector3(1, 0, 0), -cut);
     this.wire.visible = s.solid < 0.995; this.R.root.visible = s.solid > 0.005;

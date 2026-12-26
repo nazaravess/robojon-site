@@ -8,12 +8,12 @@ const V2 = (x, y) => new THREE.Vector2(x, y);
 const BODIES = {
   truck:  { name: 'Длинная 160', note: 'самая устойчивая', L: 160, W: 100, k: 'rect', ax: 40, cx: -62, so: [71, 41], bat: -40, m: -12, tray: [112, 84] },
   beetle: { name: 'Широкая 150', note: 'устойчива вбок', L: 150, W: 124, k: 'super', ax: 35, cx: -50, so: [52, 44], bat: -36, m: -8, tray: [96, 82] },
-  mini:   { name: 'Компакт 120', note: 'лёгкая, для тесных мест', L: 120, W: 80, k: 'rect', ax: 30, cx: -45, so: [52, 33], bat: -26, m: -8, tray: [92, 64] },
+  mini:   { name: 'Компакт 120', note: 'лёгкая, для тесных мест', L: 120, W: 88, k: 'rect', ax: 30, cx: -45, so: [52, 39], bat: -24.5, brain: 26, m: -8, tray: [92, 64] },
 };
 const WHEELS = {
-  s: { name: 'Маленькие', d: 50, w: 10, plate: 40, post: '25 мм', printed: true, note: 'медленнее, но сильнее' },
-  m: { name: 'Обычные', d: 65, w: 26, plate: 45, post: '30 мм', printed: false, note: 'готовые, с резиной' },
-  l: { name: 'Большие', d: 90, w: 12, plate: 60, post: '25 + 20 мм', printed: true, note: 'быстрее, но робот выше' },
+  s: { name: 'Маленькие', d: 50, w: 10, plate: 40, post: '20 мм', printed: true, note: 'медленнее, но сильнее' },
+  m: { name: 'Обычные', d: 65, w: 26, plate: 45, post: '20 мм и втулка 5 мм', printed: false, note: 'готовые, с резиной' },
+  l: { name: 'Большие', d: 90, w: 12, plate: 60, post: '20 + 20 мм', printed: true, note: 'быстрее, но робот выше' },
 };
 const COST = {
   esp32: 70000,
@@ -29,7 +29,7 @@ const COST = {
   aa4: 20000,
   nimh4: 50000,
   wires: 10000,
-  ball: 10000, ring: 3000, bristle: 8000, screws: 25000, leds: 10000, pompom: 10000,
+  ball: 10000, ring: 3000, bristle: 8000, screws: 25000, leds: 10000, pompom: 10000, board: 12000,
   cam: 110000,
   ply: 30100,
   cut: 2500,
@@ -136,10 +136,11 @@ function flats(cfg) {
   const both = s => [s(1), s(-1)];
   const bottom = { id: 'bottom', name: 'Нижняя плита', plate: true, n: 1, out, holes: [...posts,
     ...ends.flatMap(e => both(s => rect(e * chx - 8.1, s * cy - 1.6, e * chx + 8.1, s * cy + 1.6))),
-    ...(B.four ? [] : both(s => circle(1.6, B.cx, s * 19, 20))),
-    ...both(s => rect(B.bat - 7, s * 32.5 - 1.6, B.bat + 7, s * 32.5 + 1.6)),
+    ...(B.four ? [] : both(s => circle(1.6, B.cx, s * 20, 20))),
+    ...both(s => rect(B.bat - 7, s * 35.6 - 1.6, B.bat + 7, s * 35.6 + 1.6)),
     ...both(s => rect(fx - 1.6, s * 25 - 5.1, fx + 1.6, s * 25 + 5.1)),
     ...both(s => circle(1.6, B.L / 2 - 6, s * 11, 20)),
+    rect(fx - 14, -8, fx - 3, 8), // сюда уходят ножки и провода датчика
     circle(5, B.ax - 20, 0, 24)] };
   const top = { id: 'top', name: 'Верхняя плита', plate: true, n: 1, out, holes: [...posts,
     ...both(s => rect(fx - 1.6, s * 25 - 5.1, fx + 1.6, s * 25 + 5.1)),
@@ -218,9 +219,10 @@ const hexPost = (len, x, y, z0) => at(cyl(3, len, mat('#d8a441', 0.3, 0.8), 'z',
 function wire(pts, c) { return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 24, 0.9, 6), mat(c, 0.6)); }
 
 // покупные платы, одинаковые у всех роботов
+const breadObj = () => grp(boxM(47, 35, 8.5, mat('#e4e4de', 0.7)), boxM(47, 3, 1, mat('#c9c9c2', 0.8), 0, 0, -4));
 const driverObj = () => grp(boxM(20, 20, 1.6, mat('#7d2a2f')), boxM(7, 7, 2, mat('#1b1b1b'), 0, 0, -1.6), boxM(20, 2.5, 3, mat('#1b1b1b'), 0, 8.5, -2), boxM(20, 2.5, 3, mat('#1b1b1b'), 0, -8.5, -2));
 function batteryObj() {
-  const st = mat('#b9bdc2', 0.3, 0.8), bt = grp(boxM(62, 58, 4, mat('#262626', 0.7), 0, 0, 2), boxM(3, 58, 14, mat('#262626', 0.7), -29.5, 0, 8), boxM(3, 58, 14, mat('#262626', 0.7), 29.5, 0, 8), boxM(8, 5, 4, mat('#e2402c'), 24, 24, 17));
+  const st = mat('#b9bdc2', 0.3, 0.8), bt = grp(boxM(71, 65, 4, mat('#262626', 0.7), 0, 0, 2), boxM(3, 65, 15, mat('#262626', 0.7), -34, 0, 8.5), boxM(3, 65, 15, mat('#262626', 0.7), 34, 0, 8.5), boxM(8, 5, 4, mat('#e2402c'), -29, 28, 18));
   for (let i = 0; i < 4; i++) { const y = -21.6 + i * 14.4, s = i % 2 ? 1 : -1; bt.add(cyl(7, 36, mat('#3b4a58', 0.4), 'x', s * 6, y, 11.5), cyl(7, 13, mat('#b98645', 0.35, 0.7), 'x', -s * 18.5, y, 11.5), cyl(2.6, 2, st, 'x', -s * 25.6, y, 11.5)); }
   return bt;
 }
@@ -265,22 +267,22 @@ function buildRobot(cfg) {
 
   const cas = new THREE.Group(), st = mat('#b9bdc2', 0.3, 0.8);
   if (!four) {
-  for (const s of [1, -1]) cas.add(hexPost(z0 - 15, B.cx, s * 19, 15));
-  cas.add(boxM(16, 48, 1.5, st, B.cx, 0, 14.2), cyl(8.5, 6, st, 'z', B.cx, 0, 10.5), at(new THREE.Mesh(new THREE.SphereGeometry(6.5, 24, 16), mat('#e8eaec', 0.15, 0.9)), B.cx, 0, 6.5));
-  add('caster', 'Опорный шарик', 'высота 15 мм + стойки ' + W.post, 'buy', 24, [B.cx, 0, 20], [-30, 0, -46], cas, 'Третья точка опоры, катится в любую сторону');
+  for (const s of [1, -1]) cas.add(hexPost(z0 - 20, B.cx, s * 20, 20));
+  cas.add(boxM(16, 50, 1.5, st, B.cx, 0, 19.2), cyl(10, 11, st, 'z', B.cx, 0, 13), at(new THREE.Mesh(new THREE.SphereGeometry(6.5, 24, 16), mat('#e8eaec', 0.15, 0.9)), B.cx, 0, 6.5));
+  add('caster', 'Опорный шарик', 'высота 20 мм + стойки ' + W.post, 'buy', 24, [B.cx, 0, 20], [-30, 0, -46], cas, 'Третья точка опоры, катится в любую сторону');
   }
 
-  add('driver', 'Плата моторов TB6612', '20 × 20 × 4 мм', 'buy', 4, [B.ax - 20, 0, z0 - 4], [0, 0, -100], at(driverObj(), B.ax - 20, 0, z0 - 3), 'Подаёт ток на моторы по команде контроллера');
+  add('driver', 'Плата моторов TB6612', 'на макетке 47 × 35 × 9 мм', 'buy', 20, [B.ax - 47, 0, z0 - 6], [0, 0, -100], grp(at(breadObj(), B.ax - 47, 0, z0 - 4.5), at(driverObj(), B.ax - 47, 0, z0 - 12)), 'Подаёт ток на моторы по команде контроллера. На макетке расходится питание');
 
-  add('battery', 'Батарейки 4 × AA с выключателем', '62 × 58 × 19 мм', 'buy', 114, [B.bat, 0, z1 + 12], [-34, 0, 34], at(batteryObj(), B.bat, 0, z1 + 3), 'Обычные батарейки, вместе 6 В. Литиевых нет');
+  add('battery', 'Батарейки 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [B.bat, 0, z1 + 12], [-34, 0, 34], at(batteryObj(), B.bat, 0, z1 + 3), 'Обычные батарейки, вместе 6 В. Литиевых нет');
 
-  add('brain', 'Контроллер ESP32', '55 × 28 × 13 мм', 'buy', 10, [20, 0, z1 + 6], [22, 0, 40], at(brainObj(), 20, 0, z1 + 9), 'Хранит программу и слушает пульт по Wi-Fi и Bluetooth');
+  add('brain', 'Контроллер ESP32', '55 × 28 × 13 мм', 'buy', 10, [B.brain || 20, 0, z1 + 6], [22, 0, 40], at(brainObj(), B.brain || 20, 0, z1 + 9), 'Хранит программу и слушает пульт по Wi-Fi и Bluetooth');
 
   const fm = mesh(F.face, ply), M4 = new THREE.Matrix4();
   M4.makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)); fm.applyMatrix4(M4); fm.position.set(F.fx - 1.5, 0, z1);
   add('face', 'Передняя панель', mm(64, 36, T), 'laser', flatMass(F.face), [F.fx, 0, z1 + 15], [44, 0, 20], grp(fm), 'Держит датчик, входит шипами в обе плиты');
 
-  add('sensor', 'Датчик расстояния HC-SR04', '45 × 20 × 15 мм', 'buy', 9, [F.fx - 2, 0, z1 + 15], [80, 0, 20], at(sensorObj(), F.fx - 1, 0, z1 + 15), 'Измеряет расстояние до препятствия по отражённому звуку');
+  add('sensor', 'Датчик расстояния HC-SR04', '45 × 20 × 15 мм', 'buy', 9, [F.fx - 2, 0, z1 + 15], [80, 0, 20], at(sensorObj(), F.fx - 1, 0, z1 + 15), 'Измеряет расстояние до препятствия по отражённому звуку. Питаем от 3,3 В');
 
   const tp = new THREE.Group(), tm = mesh(F.top, paint); tm.position.z = z2; tp.add(tm);
   for (const a of [1, -1]) for (const b of [1, -1]) { tp.add(hexPost(GAP, a * B.so[0], b * B.so[1], z1), cyl(2.8, 1.8, st, 'z', a * B.so[0], b * B.so[1], z3 + 0.9)); }
@@ -316,7 +318,7 @@ function buildRobot(cfg) {
   add('tool', TOOLS[cfg.tool].name, mm(tb.x, tb.y, tb.z), 'print', tw.mass + (cfg.tool === 'brush' ? 15 : 0), com, TOOLS[cfg.tool].front ? [70, 0, -34] : [0, 0, 150], to, 'Печатает 3D-принтер. ' + TOOLS[cfg.tool].job[0].toUpperCase() + TOOLS[cfg.tool].job.slice(1));
   }
 
-  const wi = new THREE.Group(), dx = B.ax - 20;
+  const wi = new THREE.Group(), dx = B.ax - 47;
   for (const s of [1, -1]) { wi.add(wire([[B.ax - 57, s * (hw - 9.5), r + 6], [B.ax - 48, s * 22, z0 - 4], [dx - 10, s * 6, z0 - 6]], '#e2402c'), wire([[B.ax - 57, s * (hw - 9.5), r - 5], [B.ax - 44, s * 18, z0 - 7], [dx - 10, s * 3, z0 - 7]], '#23211f')); }
   ['#f5b700', '#0f9a93', '#7a4fc9', '#f07d1a'].forEach((c, i) => wi.add(wire([[F.fx - 6, -6 + i * 4, z1 + 8], [F.fx - 12, -5 + i * 3, z1 + 22 + i], [32, -8 + i * 5, z1 + 11]], c), wire([[dx + 6, -5 + i * 3, z0 - 5], [dx, -1.5 + i, z0 + 2], [dx - 6 + i, -4 + i * 3, z1 + 12], [8, -10 + i * 5, z1 + 11]], c)));
   add('wires', 'Провода', '14 шт.', 'buy', 15, [10, 0, z1 + 6], [0, 0, 0], wi, 'На концах разъёмы, паять не нужно');
@@ -342,7 +344,7 @@ function buildRobot(cfg) {
   S.brakeTips = S.vmax / TAU > S.aF && S.vmax > S.vF;
   S.slowTips = S.vmax * SLOW / TAU > S.aF && S.vmax * SLOW > S.vF;
   const fl = [F.bottom, F.top, F.cheek, F.face, ...(gear ? gear.fl : [])];
-  const buy = [['Моторы с редуктором, ' + nm + ' шт.', COST.tt * nm, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'],
+  const buy = [['Моторы с редуктором, ' + nm + ' шт.', COST.tt * nm, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], ['Макетка на 170 точек и конденсатор', COST.board, 'est'], 
     W.printed ? ['Резиновые кольца на колёса, ' + nm + ' шт.', COST.ring * nm, 'est'] : ['Колёса Ø65, ' + nm + ' шт.', COST.wheel * nm, 'ad'],
     ...(four ? gear.buy : [['Опорный шарик', COST.ball, 'est']]), ...(cfg.tool === 'brush' ? [['Щетина для щётки', COST.bristle, 'est']] : []), ...(gad ? gad.buy : [])];
   return { cfg, parts, root, S, F, P, B, W, fl, buy, zoom: gear ? gear.zoom : 1, mid: gear ? gear.mid : 0, animate: gear ? gear.animate : gad && gad.animate, eye: gad && gad.eye && (() => gad.eye(...gad.at)), hold: gear && gear.hold };
