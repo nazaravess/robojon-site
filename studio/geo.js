@@ -15,6 +15,28 @@ const WHEELS = {
   m: { name: 'Обычные', d: 65, w: 26, plate: 45, post: '30 мм', printed: false, note: 'готовые, с резиной' },
   l: { name: 'Большие', d: 90, w: 12, plate: 60, post: '25 + 20 мм', printed: true, note: 'быстрее, но робот выше' },
 };
+const COST = {
+  esp32: 70000,
+  sonar: 15000,
+  tt: 8000,
+  n20: 40000,
+  tb6612: 20000,
+  wheel: 5000,
+  sg90: 15000,
+  pca9685: 40000,
+  oled: 40000,
+  box4aa: 20000,
+  aa4: 20000,
+  nimh4: 50000,
+  wires: 10000,
+  ball: 10000, ring: 3000, bristle: 8000, screws: 25000, leds: 10000,
+  ply: 30100,
+  cut: 2500,
+  cutMin: 30000,
+  print: [[1400, 30000], [1000, 100000]],
+  pack: 20000, carton: 10000,
+  ship: 35000,
+};
 const TOOLS = {
   tray:  { name: 'Лоток', job: 'возит карандаши и мелочи', front: false },
   brush: { name: 'Щётка', job: 'подметает стол и пол', front: true },
@@ -315,9 +337,9 @@ function buildRobot(cfg) {
   S.brakeTips = S.vmax / TAU > S.aF && S.vmax > S.vF;
   S.slowTips = S.vmax * SLOW / TAU > S.aF && S.vmax * SLOW > S.vF;
   const fl = [F.bottom, F.top, F.cheek, F.face, ...(gear ? gear.fl : [])];
-  const buy = [['Моторы с редуктором, ' + nm + ' шт.', 8000 * nm, 'ad', 'electron.uz, 8 000 за штуку'], ['Плата моторов TB6612', 20000, 'ad', 'electron.uz'],
-    W.printed ? ['Резиновые кольца на колёса, ' + nm + ' шт.', 3000 * nm, 'est'] : ['Колёса Ø65, ' + nm + ' шт.', 5000 * nm, 'ad', 'electron.uz, 5 000 за штуку'],
-    ...(four ? gear.buy : [['Опорный шарик', 10000, 'est']]), ...(cfg.tool === 'brush' ? [['Щетина для щётки', 8000, 'est']] : [])];
+  const buy = [['Моторы с редуктором, ' + nm + ' шт.', COST.tt * nm, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'],
+    W.printed ? ['Резиновые кольца на колёса, ' + nm + ' шт.', COST.ring * nm, 'est'] : ['Колёса Ø65, ' + nm + ' шт.', COST.wheel * nm, 'ad'],
+    ...(four ? gear.buy : [['Опорный шарик', COST.ball, 'est']]), ...(cfg.tool === 'brush' ? [['Щетина для щётки', COST.bristle, 'est']] : [])];
   return { cfg, parts, root, S, F, P, B, W, fl, buy, zoom: gear ? gear.zoom : 1, mid: gear ? gear.mid : 0, animate: gear && gear.animate, hold: gear && gear.hold };
 }
 const TAU = 0.12, SLOW = 0.55;   // за сколько секунд мотор тормозит; доля скорости в режиме «медленно»
@@ -325,20 +347,21 @@ const TAU = 0.12, SLOW = 0.55;   // за сколько секунд мотор 
 /* ---------- смета ----------
    Разбивка внутренняя. Решение Назара, 25.12.2026: покупатель видит одну цену. */
 function estimate(R) {
-  const { cfg, P } = R, L = [], add = (grp, name, sum, src, how) => L.push({ grp, name, sum: Math.round(sum / 100) * 100, src, how });
-  add('buy', 'Контроллер ESP32', 60000, 'ad', 'объявление на OLX');
-  add('buy', 'Датчик расстояния HC-SR04', 12000, 'ad', 'объявление на OLX');
+  const { cfg, P } = R, L = [], add = (grp, name, sum, src) => L.push({ grp, name, sum: Math.round(sum / 100) * 100, src });
+  add('buy', 'Контроллер ESP32', COST.esp32, 'ad');
+  add('buy', 'Датчик расстояния HC-SR04', COST.sonar, 'ad');
   R.buy.forEach(x => add('buy', ...x));
-  add('buy', 'Отсек 4 × AA с выключателем', 12000, 'est'); add('buy', R.nimh ? 'Аккумуляторы AA, 4 шт.' : 'Батарейки AA, 4 шт.', R.nimh ? 60000 : 20000, 'est');
-  add('buy', 'Провода с разъёмами', 12000, 'est'); add('buy', 'Винты, гайки, стойки, отвёртка', 25000, 'est');
+  add('buy', 'Отсек 4 × AA с выключателем', COST.box4aa, 'ad'); add('buy', R.nimh ? 'Аккумуляторы AA, 4 шт.' : 'Батарейки AA, 4 шт.', R.nimh ? COST.nimh4 : COST.aa4, 'ad');
+  add('buy', 'Провода с разъёмами', COST.wires, 'ad'); add('buy', 'Винты, гайки, стойки, отвёртка', COST.screws, 'est');
   const fl = R.fl.filter(f => !(cfg.cardboard && f.plate));
   const m = fl.reduce((s, f) => s + f.n * (perim(f.out) + f.holes.reduce((a, h) => a + perim(h), 0)), 0) / 1000;
-  add('make', 'Лазерная резка, ' + m.toFixed(1).replace('.', ',') + ' м', m * 2500, 'price', '2 500 сум за метр, freza.uz');
-  add('make', 'Фанера 3 мм', cfg.cardboard ? 2000 : 8000, 'est');
+  add('make', 'Лазерная резка, ' + m.toFixed(1).replace('.', ',') + ' м', Math.max(COST.cutMin, m * COST.cut), m * COST.cut > COST.cutMin ? 'ad' : 'est');
+  const sh = sheet(R);
+  add('make', 'Фанера 3 мм', cfg.cardboard ? 2000 : Math.max(5000, sh.w * sh.h / 1e6 * COST.ply * 1.5), cfg.cardboard ? 'est' : 'ad'); // половина листа сверху уходит в обрезки
   const g = P.reduce((s, p) => s + p.n * p.mass, 0);
-  add('make', '3D-печать, ' + Math.round(g) + ' г', Math.round(g) * 1000, 'price', '1 000 сум за грамм, 3dpie.uz');
-  add('work', 'Сборка посылки на складе', 20000, 'est');
-  if (!cfg.pickup) add('work', 'Доставка по Ташкенту', 25000, 'est');
+  if (g) add('make', '3D-печать, ' + Math.round(g) + ' г', Math.min(...COST.print.map(([k, min]) => Math.max(min, Math.round(g) * k))), 'price'); // берём мастерскую, где дешевле
+  add('work', 'Сборка посылки на складе', COST.pack, 'est'); add('work', 'Коробка и упаковка', COST.carton, 'est');
+  if (!cfg.pickup) add('work', 'Доставка по Ташкенту', COST.ship, 'ad');
   const base = L.reduce((s, x) => s + x.sum, 0);
   add('work', 'Сборка заказа', base * 0.15, 'est');
   const total = L.reduce((s, x) => s + x.sum, 0);
