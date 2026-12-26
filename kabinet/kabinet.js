@@ -43,6 +43,11 @@ function talk(no, fam) { // fam: смотрит семья
 }
 
 /* ---------- семья ---------- */
+function groups(k) { // группы у учителя: записывает и убирает только родитель
+  const l = D.tasks.filter(x => x.kid === k.id), ST = { sent: 'у учителя', ok: 'зачтено', again: 'доделать' };
+  return `${l.map(g => `<div class="grp"><h3>${esc(g.group_name)}</h3><p class="dim">${esc(g.school)}</p>${g.tasks.length ? `<ul class="rows">${g.tasks.slice(0, 5).map(x => `<li><span><b>${esc(x.title)}</b>${esc(x.body)}${x.due ? ` ${L('до {0}', date(x.due))}` : ''}${x.note ? `<br>${L('Учитель')}: ${esc(x.note)}` : ''}</span><em>${L(ST[x.st] || 'не сдано')}</em></li>`).join('')}</ul>` : `<p class="dim">${L('Заданий пока нет.')}</p>`}${pane === 'lv' + g.group + k.id ? `<p class="stopline">${L('Убрать из группы? Сданные работы удалятся.')}</p><div class="acts"><button class="ghost" data-do="leave" data-id="${k.id}" data-g="${g.group}">${L('Убрать')}</button><button class="link" data-pane="">${L('Оставить')}</button></div>` : `<button class="link" data-pane="lv${g.group}${k.id}">${L('Убрать из группы')}</button>`}</div>`).join('')}
+    ${pane === 'gr' + k.id ? `<form data-form="join" data-id="${k.id}">${field('gr-code', L('Код группы от учителя'), 'required maxlength="12" autocomplete="off" autocapitalize="characters"')}<p class="dim">${L('Учитель увидит ник, класс и роботов, которых ребёнок сдаст на задание. Ваш телефон, адрес и заказы он не видит.')}</p><div class="acts"><button class="go">${L('Согласен, записать')}</button><button type="button" class="link" data-pane="">${L('Назад')}</button></div></form>` : `<p class="opener"><button class="link" data-pane="gr${k.id}">${L('Записать в группу учителя')}</button></p>`}`;
+}
 function orderCard(o) {
   const until = o.price_until && new Date(o.price_until) >= new Date(new Date().toDateString());
   let b;
@@ -63,19 +68,20 @@ const V = {
   kids: ['kid', 'Дети', () => `<h1>${L('Дети')}</h1><p class="lead">${L('Нужны только ник и класс. Фамилию и телефон ребёнка не спрашиваем.')}</p><div class="g2">${D.kids.map(k => { const n = D.devices.filter(d => d.kid_id === k.id).length, r = D.robots.filter(x => x.kid_id === k.id);
     return `<section class="box kidrow"><h2>${esc(k.nick)}${k.grade ? ', ' + L('{0} класс', k.grade) : ''}</h2><p class="dim">${L('Роботов: {0}. Устройств со входом: {1}', r.length, n)}</p>${kidCode?.id === k.id ? `<p>${L('Откройте Студию на устройстве ребёнка, шаг «Заказ», и введите код:')}</p><p class="code">${kidCode.code.slice(0, 4)}-${kidCode.code.slice(4)}</p><p class="dim">${L('Действует 30 минут и только один раз.')}</p>` : ''}
       <label class="tg"><input type="checkbox" data-ai="${k.id}"${k.ai_at ? ' checked' : ''}><span><b>${L('Умный наставник')}</b>${L('Отвечает искусственный интеллект. Текст вопроса уходит в компанию Anthropic в США, без ника и телефона. {0}', `<a href="../privacy/#ai" target="_blank">${L('Подробнее')}</a>`)}</span></label>
+      ${groups(k)}
       ${pane === 'del' + k.id ? `<p class="stopline">${L('Удалить профиль и всех его роботов? Вернуть будет нельзя.')}</p><div class="acts"><button class="ghost" data-do="delkid" data-id="${k.id}">${L('Удалить')}</button><button class="link" data-pane="">${L('Оставить')}</button></div>` : `<div class="acts"><button class="go" data-do="code" data-id="${k.id}">${L('Код для входа')}</button>${n ? `<button class="ghost" data-do="drop" data-id="${k.id}">${L('Выйти на всех устройствах')}</button>` : ''}<button class="link" data-pane="del${k.id}">${L('Удалить')}</button></div>`}</section>`; }).join('')}
     <form class="box" id="f-kid"><h2>${L('Добавить ребёнка')}</h2>${field('kid-nick', L('Ник, не настоящее имя'), 'required minlength="2" maxlength="24" autocomplete="off"')}<label class="fld" for="kid-grade">${L('Класс')}</label><select id="kid-grade"><option value="">${L('Не указывать')}</option>${Array.from({ length: 11 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select><button class="go">${L('Добавить')}</button></form></div>`],
   data: ['lock', 'Данные', () => `<h1>${L('Данные и согласие')}</h1><div class="g2"><form class="box" id="f-me2"><h2>${L('О вас')}</h2>${field('me-name', L('Как к вам обращаться'), 'maxlength="80"', D.me.name)}${field('me-phone', L('Телефон для доставки, если хотите'), 'type="tel" maxlength="30"', D.me.phone)}<button class="go">${L('Сохранить')}</button></form>
     <section class="box"><h2>${L('Согласие')}</h2><p>${L('Дано {0}.', date(D.me.consent_at))} <a href="../privacy/">${L('Что мы храним и зачем')}</a></p>${pane === 'bye' ? `<p class="stopline">${L('Удалим кабинет, детей, роботов и неоплаченные заказы. Вернуть будет нельзя. От оплаченных заказов останутся только номер, модель и сумма, без имён и адреса.')}</p><div class="acts"><button class="ghost" data-do="bye">${L('Удалить всё')}</button><button class="link" data-pane="">${L('Не удалять')}</button></div>` : `<button class="ghost" data-pane="bye">${L('Забрать согласие и удалить данные')}</button>`}</section><section class="box"><h2>${L('Язык')}</h2>${langs()}</section></div>`],
 };
-const FILES = { pult: 'pult.js?12261653', owner: 'owner.js?12261653', work: 'work.js?12261653', bot: 'bot.js?12261653' }, got = {};
+const FILES = { pult: 'pult.js?12261659', owner: 'owner.js?12261659', work: 'work.js?12261659', bot: 'bot.js?12261659' }, got = {};
 const script = src => got[src] ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { delete got[src]; e.remove(); no(Error('network')); }; document.head.append(e); });
 async function loadAll() {
   const s = net.sb(), q = (t, o = 'created_at') => net.rows(s.from(t).select('*').order(o));
   const [p, kids, devices, robots, orders, staff] = await Promise.all([net.rows(s.from('profiles').select('*').eq('id', me.id)), q('kids'), q('kid_devices', 'added_at'), net.rows(s.from('robots').select('id,kid_id,name')), net.rows(s.from('orders').select('*').eq('parent', me.id).order('no', { ascending: false })), net.rows(s.from('staff').select('role').eq('user_id', me.id))]);
-  const [work, msgs] = await Promise.all([net.rpc('my_work'), net.rows(s.from('messages').select('*').order('id', { ascending: false }).limit(500))]);
-  D = { ...D, me: p[0], kids, devices, robots, orders, work, msgs: msgs.reverse(), roles: staff.map(x => x.role) };
-  const want = [[D.roles.length, 'pult'], [D.roles.includes('owner'), 'owner'], [work.shops.length || work.suppliers.length, 'work']].filter(x => x[0]).map(x => x[1]);
+  const [work, tasks, msgs] = await Promise.all([net.rpc('my_work'), kids.length ? net.rpc('my_tasks') : [], net.rows(s.from('messages').select('*').order('id', { ascending: false }).limit(500))]);
+  D = { ...D, me: p[0], kids, devices, robots, orders, work, tasks, msgs: msgs.reverse(), roles: staff.map(x => x.role) };
+  const want = [[D.roles.length, 'pult'], [D.roles.includes('owner'), 'owner'], [work.shops.length || work.suppliers.length || work.teacher, 'work']].filter(x => x[0]).map(x => x[1]);
   for (const n of want) await script(FILES[n]);
   for (const m of MODS) if (want.includes(m.id)) await m.load();
   D.mods = MODS.filter(m => want.includes(m.id));
@@ -107,6 +113,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
   if (d.do === 'code') return run(async () => { kidCode = { id: d.id, code: await net.rpc('kid_code', { p_id: d.id }) }; });
   if (d.do === 'drop') return run(() => net.rpc('drop_devices', { p_id: d.id }), L('Ребёнку понадобится новый код.'));
   if (d.do === 'delkid') return run(() => net.rpc('delete_kid', { p_id: d.id }).then(() => { pane = ''; }), L('Профиль удалён.'));
+  if (d.do === 'leave') return run(() => net.rpc('leave_group', { p_kid: d.id, p_group: +d.g }).then(() => { pane = ''; }), L('Убрали из группы.'));
   if (d.do === 'bye') return run(async () => { await net.rpc('delete_me'); await net.sb().auth.signOut({ scope: 'local' }); me = null; D = {}; }, L('Всё удалено.'));
   if (d.msg) { pane = 'msg' + d.msg; draw(); return net.rpc('seen', { p_no: +d.msg }).then(loadAll).then(draw, () => {}); }
   for (const m of D.mods || []) m.click(d, b);
@@ -119,6 +126,7 @@ document.addEventListener('submit', e => { e.preventDefault(); const f = e.targe
   if (f.id === 'f-me2') run(() => saveMe(''), L('Сохранено.'));
   if (f.id === 'f-kid') run(() => net.rpc('save_kid', { p_id: null, p_nick: val('kid-nick'), p_grade: +val('kid-grade') || null }), L('Добавлено. Теперь дайте ребёнку код.'));
   if (f.dataset.form === 'approve') run(() => net.rpc('family_act', { p_no: +f.dataset.no, p_act: 'approve', p_a: val('ap-phone'), p_b: val('ap-addr') }).then(() => { pane = ''; }), L('Одобрено. Координатор свяжется с вами.'));
+  if (f.dataset.form === 'join') run(() => net.rpc('join_group', { p_kid: f.dataset.id, p_code: val('gr-code') }).then(() => { pane = ''; }), L('Записали в группу.'));
   if (f.dataset.form === 'say') { const x = $('#msg-t').value.trim(); if (x) run(() => net.rpc('say', { p_no: +f.dataset.no, p_body: x }).then(() => { $('#msg-t').value = ''; })); }
   for (const m of D.mods || []) m.submit(f);
 });

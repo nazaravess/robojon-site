@@ -2,7 +2,7 @@
 MODS.push((() => {
   const S = [['margin', 'Наша наценка, %'], ['pack', 'Сборка коробки, сум'], ['carton', 'Коробка и упаковка, сум'], ['ship', 'Доставка, сум'], ['laser_m', 'Лазер без партнёра, сум за метр'], ['laser_min', 'Минимум за лазер без партнёра, сум']];
   const LV = { talk: 'Разговор', build: 'Сборка робота', code: 'Программа' };
-  let W = null, AI = null;
+  let W = null, AI = null, TE = [];
   const usd = n => '$' + (+n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const table = (h, rows) => `<div class="tblw"><table class="tbl"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   function money() {
@@ -21,19 +21,23 @@ MODS.push((() => {
       <section class="box"><h2>По дням</h2>${table(['День', 'Вопросов', 'Детей', 'Расход'], d.map(x => [date(x.day), x.asks, x.kids, usd(x.usd)]))}</section></div>
       ${AI.models.length ? `<section class="box"><h2>По моделям</h2>${table(['Для чего', 'Модель', 'Вопросов', 'Расход'], AI.models.map(m => [LV[m.level] || '', esc(m.model), m.asks, usd(m.usd)]))}</section>` : ''}`;
   }
+  const school = () => `<h1>Учителя</h1><div class="g2"><section class="box"><h2>Кто ведёт группы</h2>${TE.length ? `<ul class="rows">${TE.map(x => `<li><span><b>${esc(x.email)}</b>${esc(x.school)}${x.school ? ', ' : ''}групп ${x.groups}, детей ${x.kids}</span><button class="link" data-teach="${esc(x.email)}" data-on="${x.on_ ? '' : 1}">${x.on_ ? 'Закрыть вход' : 'Открыть снова'}</button></li>`).join('')}</ul>` : '<p class="dim">Пока никого.</p>'}</section>
+    <form class="box" data-form="teacher"><h2>Добавить учителя</h2><p class="dim">Проверьте, что это правда учитель: он увидит ники детей, которых родители запишут к нему в группу.</p>${field('te-m', 'Почта', 'type="email" required maxlength="120"')}${field('te-s', 'Школа или кружок', 'required maxlength="120"')}<button class="go">Открыть кабинет учителя</button></form></div>`;
   const log = () => `<h1>Журнал</h1><section class="box"><h2>Копия данных</h2><p>Сервер на бесплатном тарифе сам копий не делает. Скачивайте файл раз в неделю. В нём телефоны и адреса семей: никому его не отправляйте и удаляйте копии старше 30 дней, так мы обещаем на странице о данных.</p><button class="go" data-export="1">Скачать копию</button></section><section class="box"><h2>Кто что сделал</h2>${W.audit.length ? `<ul class="rows">${W.audit.map(a => `<li><span><b>${esc(a.what)}</b>${esc(a.email || 'семья')}, ${date(a.at)}, ${new Date(a.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span></li>`).join('')}</ul>` : '<p class="dim">Пока пусто.</p>'}</section>`;
   return {
     id: 'owner',
-    async load() { [W, AI] = await Promise.all([net.rpc('owner_desk'), net.rpc('core_report')]); },
+    async load() { [W, AI, TE] = await Promise.all([net.rpc('owner_desk'), net.rpc('core_report'), net.rpc('teacher_list')]); },
     need: () => ({ money: W.owe.length, ai: AI.flags.length }),
-    views: () => ({ money: ['coin', 'Деньги', money], ai: ['chip', 'ИИ', ai], log: ['list', 'Журнал', log] }),
+    views: () => ({ money: ['coin', 'Деньги', money], ai: ['chip', 'ИИ', ai], school: ['cap', 'Учителя', school], log: ['list', 'Журнал', log] }),
     click(d) {
+      if (d.teach) run(() => net.rpc('set_teacher', { p_email: d.teach, p_school: '', p_on: !!d.on }), d.on ? 'Вход открыт.' : 'Вход закрыт.');
       if (d.pay) run(() => net.rpc('mark_paid', { p_type: d.pay, p_ids: d.ids.split(',').map(Number) }), 'Отмечено.');
       if (d.flag) run(() => net.rpc('core_flag_done', { p_id: d.flag }), 'Жалоба закрыта.');
       if (d.aioff) run(() => net.rpc('core_limits', { p: { usd_day: 0 } }), 'ИИ выключен для всех.');
       if (d.export) run(async () => { const x = await net.rpc('export_all'), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(x)], { type: 'application/json' })); a.download = `robojon-kopiya-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }, 'Копия скачана.');
     },
     submit(f) { const k = f.dataset.form, n = id => { const v = val(id).replace(/\s/g, '').replace(',', '.'); if (!/^\d+(\.\d+)?$/.test(v)) throw Error('Нужны только цифры'); return +v; };
+      if (k === 'teacher') run(() => net.rpc('set_teacher', { p_email: val('te-m'), p_school: val('te-s'), p_on: true }), 'Готово. Он входит на robojon.com/kabinet со своей почтой.');
       if (k === 'settings') run(async () => net.rpc('save_settings', { p: { ...Object.fromEntries(S.map(([k]) => [k, n('st-' + k)])), store_addr: val('st-store_addr') } }), 'Сохранено.');
       if (k === 'limits') run(async () => net.rpc('core_limits', { p: { kid_day: n('ai-kid_day'), strong_day: n('ai-strong_day'), usd_day: n('ai-usd_day') } }), 'Пределы сохранены.');
     },
