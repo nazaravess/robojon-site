@@ -74,6 +74,7 @@ function cleanReply(r) {
   return { say, options: o && o.length ? o : null };
 }
 async function askAI(sample, chat, signal) {
+  if (sample.core) { const a = await sample.core({ mode: 'idea', chat }, signal), r = cleanReply(a); if (!r) throw { code: 'invalid_json' }; return { ...r, id: a.id }; } // приложение и сайт: отвечает наше ядро
   const turns = chat.slice(-14).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.text })); while (turns.length && turns[0].role !== 'user') turns.shift();
   const r = cleanReply(await sample.json([{ role: 'user', content: RULES }, ...turns], { cache: false, effort: 'low', signal }));
   if (!r) throw { code: 'invalid_json' }; return r;
@@ -101,7 +102,8 @@ function cleanHelp(r) {
   for (const [k, D] of Object.entries({ kind: KINDS, body: BODIES, wheels: WHEELS, tool: TOOLS, paint: PAINTS })) if (typeof r.set?.[k] === 'string' && Object.hasOwn(D, r.set[k])) set[k] = r.set[k];
   return { say, set: Object.keys(set).length ? set : null, prog: cleanProg(r.prog) };
 }
-async function askHelp(sample, chat, about, signal) {
+async function askHelp(sample, chat, about, signal, now) {
+  if (sample.core) { const a = await sample.core({ mode: 'help', chat, about, now }, signal), r = cleanHelp(a); if (!r) throw { code: 'invalid_json' }; return { ...r, id: a.id }; }
   const turns = chat.slice(-10).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.text })); while (turns.length && turns[0].role !== 'user') turns.shift();
   const r = cleanHelp(await sample.json([{ role: 'user', content: HELP + '\n\nСейчас: ' + about + '\nДальше идёт разговор.' }, ...turns], { cache: false, effort: 'low', signal }));
   if (!r) throw { code: 'invalid_json' }; return r;

@@ -17,7 +17,7 @@ function load(d) { Object.assign(S, fresh()); if (!d) return; for (const k in S)
 const ORDER = { none: 'на экране', sent: 'ждёт родителя', no: 'не заказан', ok: '' };
 const save = () => { if (S.made || S.chat.length) { const d = JSON.parse(JSON.stringify(S)), x = store.list.find(p => p.id === store.cur); if (x) x.d = d; else store.list.unshift({ id: store.cur, d }); } try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
-let R, est, sim, view = 'idea', sel = -1, undo = [], exp = 0, expT = 0, picked = null, follow = false, tilt = null, downloads = null, msgT = 0, cheap = false, shade = 'mat', dims = false, face = 0, touched = false;
+let R, est, sim, view = 'idea', sel = -1, undo = [], exp = 0, expT = 0, picked = null, follow = false, tilt = null, downloads = null, msgT = 0, cheap = false, shade = 'mat', cutAt = 50, dims = false, face = 0, touched = false;
 let askOpen = false, askUndo = null, link = 0, liveTab = 'pad', inBot = '', side = 'child', gone = null;
 let sample = null, dict = null, tts = null, busy = null, draft = '', guess = '', listening = false, byVoice = false, demoT = 0, demoOn = false, thumbs = {};
 
@@ -84,7 +84,11 @@ function dimLines() {
 }
 // вид: материал, полигональная сетка или рентген
 const wireM = new THREE.MeshBasicMaterial({ color: '#cfd6d9', wireframe: true, transparent: true, opacity: 0.5 }), rayM = new THREE.MeshStandardMaterial({ color: '#b9c6ce', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
-function paintAs(root = R.root, how = view === 'idea' ? 'wire' : view === 'shop' ? shade : 'mat') { root.traverse(o => { if (!o.isMesh) return; o.userData.m ||= o.material; o.material = how === 'wire' ? wireM : how === 'xray' ? rayM : o.userData.m; o.castShadow = how === 'mat'; }); dirty = true; }
+// разрез: плоскость снимает ближнюю половину, срезанные места залиты оранжевым, как на чертеже
+const cutP = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), cuts = new Map(); if (ren) ren.localClippingEnabled = true;
+function cutM(m) { let c = cuts.get(m); if (!c) { c = m.clone(); c.side = THREE.DoubleSide; c.clippingPlanes = [cutP]; c.onBeforeCompile = f => { f.fragmentShader = f.fragmentShader.replace(/}\s*$/, 'if(!gl_FrontFacing)gl_FragColor=vec4(.86,.5,.22,1.);}'); }; c.customProgramCacheKey = () => 'cut'; cuts.set(m, c); } return c; }
+function cutTo(v = cutAt) { cutAt = v; const b = new THREE.Box3().setFromObject(R.root); cutP.constant = b.max.y + 2 - (b.max.y - b.min.y) * v / 100; dirty = true; }
+function paintAs(root = R.root, how = view === 'idea' ? 'wire' : view === 'shop' ? shade : 'mat') { edgeMat.clippingPlanes = how === 'cut' ? [cutP] : null; if (how === 'cut') cutTo(); root.traverse(o => { if (!o.isMesh) return; o.userData.m ||= o.material; o.material = how === 'cut' ? cutM(o.userData.m) : how === 'wire' ? wireM : how === 'xray' ? rayM : o.userData.m; o.castShadow = how === 'mat' || how === 'cut'; }); dirty = true; }
 function resetSim() { trail.count = 0; trailAt = -1; sim = new Sim(R.S, S.tool); loadsG.clear();
   if (S.tool === 'push') sim.loads.forEach((o, i) => { const m = boxM(26, 26, 26, mat(['#c9622a', '#4a7196'][i], 0.6), 0, 0, 13); m.castShadow = true; loadsG.add(m); });
   if (S.tool === 'brush') sim.loads.forEach((o, i) => { const m = at(new THREE.Mesh(new THREE.DodecahedronGeometry(8), mat('#d8c7a0', 1)), 0, 0, 6); m.castShadow = true; m.rotation.set(i, i * 2, 0); loadsG.add(m); });
@@ -188,8 +192,9 @@ function drawNow(i) { document.querySelectorAll('.prog .b').forEach((b, k) => b.
 function tools() {
   const T = $('#tools'), I = (a, n, on, d) => `<button class="ic" data-a="${a}" aria-label="${n}" title="${n}" ${on === null ? '' : `aria-pressed="${on}"`}><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></button>`;
   const turn = I('turnview', 'Вид: ' + ['изометрия', 'спереди', 'сбоку', 'сверху'][face], null, '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>');
-  $('#side').innerHTML = view === 'shop' ? turn + (S.kind === 'duo' ? '' : I('move', 'Показать, как двигается', !!demoMove, '<path d="M7 5l11 7-11 7z"/>')) + (store.simple ? '' : I('wire', 'Полигональная сетка', shade === 'wire', '<path d="M12 3l9 7-4 11H7L3 10zM12 3l-5 18M12 3l5 18M3 10h18M3 10l14 11M21 10L7 21"/>') + I('xray', 'Рентген', shade === 'xray', '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="4"/>') + I('dims', 'Размеры', dims, '<path d="M3 7v10M21 7v10M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3"/>')) + I('tilt', 'Тест наклона', !!tilt, '<path d="M3 20h18M3 20L20 9M9 10l5-3 3 5"/>') : riding() ? I('follow', 'Камера за роботом', follow, '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>') : view === 'build' ? turn : '';
-  if (view === 'shop') T.innerHTML = `<label class="slide" for="exp">Разобрать<input id="exp" type="range" min="0" max="100" value="${Math.round(expT * 100)}"></label>`;
+  $('#side').innerHTML = view === 'shop' ? turn + (S.kind === 'duo' ? '' : I('move', 'Показать, как двигается', !!demoMove, '<path d="M7 5l11 7-11 7z"/>')) + I('cut', 'В разрезе', shade === 'cut', '<path d="M12 2v20M9 5H5v14h4"/><path d="M15 5h4v14h-4" stroke-dasharray="2 3"/>') + (store.simple ? '' : I('wire', 'Полигональная сетка', shade === 'wire', '<path d="M12 3l9 7-4 11H7L3 10zM12 3l-5 18M12 3l5 18M3 10h18M3 10l14 11M21 10L7 21"/>') + I('xray', 'Рентген', shade === 'xray', '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="4"/>') + I('dims', 'Размеры', dims, '<path d="M3 7v10M21 7v10M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3"/>')) + I('tilt', 'Тест наклона', !!tilt, '<path d="M3 20h18M3 20L20 9M9 10l5-3 3 5"/>') : riding() ? I('follow', 'Камера за роботом', follow, '<circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>') : view === 'build' ? turn : '';
+  if (view === 'shop' && shade === 'cut') T.innerHTML = `<label class="slide" for="cut">Разрез<input id="cut" type="range" min="0" max="100" value="${cutAt}"></label>`;
+  else if (view === 'shop') T.innerHTML = `<label class="slide" for="exp">Разобрать<input id="exp" type="range" min="0" max="100" value="${Math.round(expT * 100)}"></label>`;
   else if (view === 'live' && !link) T.innerHTML = '';
   else if (riding()) T.innerHTML = (sim && sim.fall ? `<button class="pill on" data-a="reset">Поднять</button>` : (view === 'live' ? liveTab === 'prog' && inBot === JSON.stringify(S.prog) : S.mode === 'prog') ? (sim && sim.running ? `<button class="pill on" data-a="stop">Стоп</button>` : `<button class="pill on" data-a="run">Запустить</button>`) : '') + (sim && sim.fall ? '' : `<button class="pill" data-a="reset">На старт</button>`);
   else T.innerHTML = '';
@@ -207,7 +212,7 @@ const wheelSvg = k => { const r = WHEELS[k].d / 2; return `<svg viewBox="-50 -50
 const toolSvg = { tray: '<path style="fill:var(--acc)" d="M22 8h7v22h-7zM36 4h7v26h-7zM50 12h7v18h-7z"/><path d="M8 30h64v24H8z"/>', brush: '<path d="M10 10h60v14H10z"/><path style="fill:var(--acc)" d="M12 24h6v28h-6zm10 0h6v28h-6zm10 0h6v28h-6zm10 0h6v28h-6zm10 0h6v28h-6zm10 0h6v28h-6z"/>', push: '<path d="M10 8h60v10H20v28h50v10H10z"/><path style="fill:var(--acc)" d="M34 23h18v18H34z"/>', pot: '<path d="M22 32h36l-5 24H27z"/><path style="fill:#6fae74" d="M38 14h4v18h-4zM40 22C28 22 26 14 26 8c10 0 14 6 14 14zM40 18c0-8 4-14 14-14 0 8-4 14-14 14z"/>' };
 const optBtn = (k, id, o, svg, small) => `<button class="opt" id="o-${k}-${id}" data-set="${k}" data-v="${id}" aria-pressed="${S[k] === id}">${svg}${o.name}<small>${small}</small></button>`;
 
-const bubble = m => `<p class="m ${m.who}">${esc(m.text)}</p>`;
+const bubble = m => `<p class="m ${m.who}">${esc(m.text)}${m.id ? ` <button class="flag" data-cl="flag" data-id="${esc(m.id)}">Плохой ответ?</button>` : ''}</p>`;
 const comp = hint => `<p class="eng" id="eng">${engine()}</p><div class="comp"><textarea id="say" rows="1" maxlength="600" aria-label="Твоя идея" placeholder="${listening ? 'Слушаю…' : hint}">${esc(draft + guess)}</textarea>${tts ? `<button class="snd" data-a="voice" aria-pressed="${store.voice}" aria-label="Читать ответы вслух"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${store.voice ? '<path d="M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>'}</svg></button>` : ''}<button class="ghost" id="send" data-a="sendidea" ${(draft + guess).trim() && !listening ? '' : 'hidden'}>Отправить</button><button class="mic ${listening ? 'live' : ''}" id="mic" data-a="mic" ${(draft + guess).trim() && !listening ? 'hidden' : ''} aria-label="${listening ? 'Закончить и отправить' : 'Говорить'}"><svg viewBox="0 0 24 24" aria-hidden="true">${listening ? '<path d="M7 7h10v10H7z" fill="currentColor"/>' : icon.idea}</svg></button></div>`;
 //PANELS
 const TRACK = () => [['Оплачено', 'Родитель одобрил. Только теперь мы начинаем делать детали.'], ['Детали делают', `Лазер режет ${dec(est.meters)} м фанеры, принтер печатает ${Math.round(est.grams)} г пластика.`], ['Склад собирает набор', 'Детали меряют, добавляют электронику и крепёж, кладут в коробку.'], [S.pickup ? 'Готово, можно забирать' : 'Посылка в пути', S.pickup ? 'Забрать со склада может взрослый.' : 'Имя и адрес видит только доставка.'], ['Посылка у тебя', 'Открой коробку вместе со взрослым и проверь детали по списку.']];
@@ -240,7 +245,7 @@ const PANEL = {
     return `<div class="askh"><b>Наставник</b><button class="ghost" data-a="ask">Закрыть</button></div><div class="log" id="log">${bubble({ who: 'ai', text: say0 })}${S.ask.map(bubble).join('')}${busy ? '<p class="m wait">Думаю…</p><div class="row"><button class="ghost" data-a="cancel">Остановить</button></div>' : `<div class="row tips">${askUndo ? '<button class="ghost" data-a="askundo">Вернуть как было</button>' : ''}${TIPS().map(t => `<button class="ghost" data-tip="${t}">${t}</button>`).join('')}</div>`}</div>${comp('Спроси или попроси изменить')}`;
   },
   live() {
-    if (!link) return `<h2>Оживить робота</h2><p>Телефон свяжется с роботом по Bluetooth: передаст программу и станет пультом.</p><ol class="how"><li>Поставь робота на пол, подальше от края.</li><li>Включи выключатель на батарейках.</li><li>Держи телефон рядом и нажми кнопку.</li></ol><button class="go next" data-a="link">Подключить робота</button><p class="tip" style="margin-top:14px"><b>Пока это показ.</b> Настоящего робота ещё нет, вместо него поедет двойник на экране. Связь с железом будет в приложении для Android.</p>`;
+    if (!link) return `<h2>Оживить робота</h2><p>Телефон свяжется с роботом по Bluetooth: передаст программу и станет пультом.</p><ol class="how"><li>Поставь робота на пол, подальше от края.</li><li>Включи выключатель на батарейках.</li><li>Держи телефон рядом и нажми кнопку.</li></ol><button class="go next" data-a="link">Подключить робота</button><p class="tip" style="margin-top:14px"><b>Пока это показ.</b> Настоящего робота ещё нет, вместо него поедет двойник на экране. Связь с железом включим, когда соберём первого робота.</p>`;
     if (link === 1) return `<h2>Ищу робота…</h2><p class="note">Показ: подключаю двойника на экране.</p>`;
     const head = `<p class="conn"><i></i><b>${esc(S.name)}</b><span>на связи</span><button class="lnk" data-a="unlink">Отключить</button></p>${seg('live', [['pad', 'Пульт'], ['prog', 'Программа']], liveTab)}`;
     if (liveTab === 'pad') return head + `<div class="joyrow"><div id="joy" role="group" aria-label="Джойстик: тяни, чтобы ехать"><i></i></div><div class="joyside"><button class="ghost" data-a="gear">${padFast ? 'Быстро' : 'Медленно'}</button>${actBtns()}<button class="stopb" data-a="halt">Стоп</button></div></div><p class="note" style="text-align:center">Тяни кружок туда, куда ехать. Отпустишь, и робот остановится.</p>`;
@@ -353,31 +358,31 @@ function go(v) {
   nav(); tools(); draw(); size();
 }
 /* ---------- разговор ---------- */
-const engine = () => sample ? 'Отвечает Claude. Ответы тратят лимит вашего аккаунта.' : 'Сейчас без ИИ: понимаю только знакомые слова.';
+const engine = () => sample?.label || window.Cloud?.hint?.() || (sample ? 'Отвечает Claude. Ответы тратят лимит вашего аккаунта.' : 'Сейчас без ИИ: понимаю только знакомые слова.');
 const chatDraw = () => { if (talking()) draw(); };
 function hush() { clearTimeout(demoT); if (demoOn) { demoOn = false; draft = ''; } busy?.abort(); busy = null; tts?.stop().catch(() => {}); if (listening) { byVoice = false; dict?.stop().catch(() => {}); } }
 const about = () => { const s = R.S, st = STEPS()[S.step]; return `экран «${ROUTES[view]}»; kind ${S.kind} (${KINDS[S.kind].name}), body ${S.body}, wheels ${S.wheels}, tool ${S.tool}, paint ${S.paint}; вес ${Math.round(s.mass)} г, скорость ${dec(s.vmax / 1000, 2)} м/с, наклон до ${Math.floor(Math.min(s.tiltF, s.tiltS))}°, ${s.brakeTips ? 'падает при резком торможении на быстрой скорости' : 'устойчив'}; примерная цена ${sum(est.total)}; программа ${JSON.stringify(S.prog)}${view === 'build' ? '; шаг сборки: ' + st.name + '. ' + st.text : ''}${sim?.fall ? '; только что перевернулся: ' + sim.fall.why : ''}${S.order === 'ok' ? '; робот уже заказан' : ''}`; };
 async function sendAsk() {
   const text = (draft + guess).trim(); if (!text || busy) return; draft = guess = ''; S.ask.push({ who: 'me', text }); const ctl = busy = new AbortController(), spoken = byVoice; byVoice = false; askUndo = null; draw(); let r;
-  try { r = sample ? await askHelp(sample, S.ask, about(), ctl.signal) : plainHelp(text, S, R); }
-  catch (e) { if (ctl.signal.aborted) return; if (OFF.includes(e?.code)) sample = null; r = plainHelp(text, S, R); if (e?.code === 'rate_limited') r.say = 'ИИ сейчас занят, отвечаю без него. ' + r.say; }
+  try { r = sample ? await askHelp(sample, S.ask, about(), ctl.signal, { kind: S.kind, tool: S.tool }) : plainHelp(text, S, R); }
+  catch (e) { if (ctl.signal.aborted) return; if (OFF.includes(e?.code)) sample = null; r = plainHelp(text, S, R); if (e?.note) r.say = e.note + ' ' + r.say; if (e?.code === 'rate_limited') r.say = 'ИИ сейчас занят, отвечаю без него. ' + r.say; }
   if (busy !== ctl) return; busy = null;
   if (isHarm(text)) r.set = r.prog = null;
   const was = { cur: store.cur, d: JSON.parse(JSON.stringify(S)) };
   const chg = r.set && Object.keys(r.set).some(k => r.set[k] !== S[k]), np = r.prog && JSON.stringify(r.prog) !== JSON.stringify(S.prog);
   if (chg || np) { save(); stopRun(); if (np) { remember(); S.prog = r.prog; S.made = true; if (S.mode === 'code') S.mode = 'prog'; } if (chg) { const k = S.kind; Object.assign(S, r.set); if (S.kind !== k && !np) kindProg(); change(); } askUndo = was; if (riding()) resetSim(); tools(); }
-  S.ask.push({ who: 'ai', text: r.say }); if (S.ask.length > 20) S.ask.splice(0, S.ask.length - 20); draw();
+  S.ask.push({ who: 'ai', text: r.say, ...(r.id ? { id: r.id } : {}) }); if (S.ask.length > 20) S.ask.splice(0, S.ask.length - 20); draw();
   if ((spoken || store.simple) && store.voice && tts) tts.speak(r.say).catch(() => {});
 }
 const OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
 async function sendIdea() { if (askOpen) return sendAsk();
   const text = (draft + guess).trim(); if (!text || busy) return; clearTimeout(demoT); demoOn = false; draft = guess = ''; S.chat.push({ who: 'me', text }); const ctl = busy = new AbortController(), spoken = byVoice; byVoice = false; chatDraw(); let r;
   try { r = sample ? await askAI(sample, S.chat, ctl.signal) : plainReply(S.chat); }
-  catch (e) { if (ctl.signal.aborted) return; if (OFF.includes(e?.code)) sample = null; r = plainReply(S.chat); if (e?.code === 'rate_limited') r.say = 'ИИ сейчас занят, отвечаю без него. ' + r.say; }
+  catch (e) { if (ctl.signal.aborted) return; if (OFF.includes(e?.code)) sample = null; r = plainReply(S.chat); if (e?.note) r.say = e.note + ' ' + r.say; if (e?.code === 'rate_limited') r.say = 'ИИ сейчас занят, отвечаю без него. ' + r.say; }
   if (busy !== ctl) return; busy = null; answer(r); chatDraw();
   if ((spoken || store.simple) && store.voice && tts) tts.speak(r.say).catch(() => {});
 }
-function answer(r) { S.chat.push({ who: 'ai', text: r.say, opts: !!r.options }); if (S.chat.length > 40) S.chat.splice(0, S.chat.length - 40); if (r.options) { S.options = r.options; take(r.options[0]); } }
+function answer(r) { S.chat.push({ who: 'ai', text: r.say, opts: !!r.options, ...(r.id ? { id: r.id } : {}) }); if (S.chat.length > 40) S.chat.splice(0, S.chat.length - 40); if (r.options) { S.options = r.options; take(r.options[0]); } }
 // у нового вида своё первое задание, но только если программа ещё не своя
 function kindProg() { const p = JSON.stringify(S.prog); if (Object.values(EXAMPLES).some(e => JSON.stringify(e[1]()) === p)) { fixCfg(S); S.prog = EXAMPLES[canGrab(S) ? 'carry' : 'goal'][1](); sel = -1; } S.step = 0;
   if (S.name === 'Мой робот' || READY.some(r => r[0] === S.name) || Object.values(KINDS).some(k => k.name === S.name)) S.name = KINDS[S.kind].name; }
@@ -403,11 +408,12 @@ const stopRun = () => { if (sim && sim.running) { sim.halt(); tools(); drawNow(-
 const ACT = {
   demo() { demo(0); }, newchat() { hush(); S.chat = []; draft = ''; draw(); }, cancel() { hush(); draw(); }, sendidea: sendIdea, mic, voice() { store.voice = !store.voice; if (!store.voice) tts?.stop().catch(() => {}); draw(); },
   ask() { hush(); askOpen = !askOpen; askUndo = null; draft = guess = ''; nav(); draw(); }, askundo() { if (!askUndo) return; if (askUndo.cur !== store.cur) store.list = store.list.filter(p => p.id !== store.cur); store.cur = askUndo.cur; const log = S.ask; load(askUndo.d); S.ask = [...log, { who: 'ai', text: 'Вернул как было.' }]; askUndo = null; rebuild(); if (riding()) resetSim(); tools(); draw(); },
-  move() { demoMove = demoMove ? 0 : 0.001; exp = expT = 0; dirty = true; say(); tools(); }, grab() { if (sim && !sim.act) { sim.start('grab', sim.held ? 0 : 1); setTimeout(() => (view === 'live' || view === 'ride') && draw(true), 2200); } }, trick() { sim?.start('trick', 1); },
+  move() { if (shade === 'cut') { shade = 'mat'; paintAs(); } demoMove = demoMove ? 0 : 0.001; exp = expT = 0; dirty = true; say(); tools(); }, grab() { if (sim && !sim.act) { sim.start('grab', sim.held ? 0 : 1); setTimeout(() => (view === 'live' || view === 'ride') && draw(true), 2200); } }, trick() { sim?.start('trick', 1); },
   newbot() { const L = Object.keys(KINDS); openBot({ ...kindRow(L[store.list.length % 8]) }, newId()); S.name = 'Робот ' + (store.list.length + 1); location.hash = 'idea'; }, undel() { if (gone) store.list.splice(gone.i, 0, gone.x); gone = null; keep(); draw(true); },
   tracknext() { S.track = Math.min(4, S.track + 1); draw(true); }, link() { link = 1; draw(); setTimeout(() => { if (link !== 1) return; link = 2; if (view === 'live') { tools(); draw(); } }, 900); }, unlink() { link = 0; inBot = ''; sim?.halt(); tools(); draw(); },
   upload() { inBot = JSON.stringify(S.prog); draw(); tools(); }, halt() { if (sim) { sim.halt(); tools(); } },
   copy() { const b = document.querySelector('[data-a=copy]'); navigator.clipboard.writeText($('#code').textContent).then(() => { b.textContent = 'Скопировано'; }, () => { const r = document.createRange(); r.selectNodeContents($('#code')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Код выделен, скопируй его'; }); },
+  cut() { shade = shade === 'cut' ? 'mat' : 'cut'; exp = expT = 0; tilt = null; demoMove = 0; paintAs(); tools(); },
   wire() { shade = shade === 'wire' ? 'mat' : 'wire'; paintAs(); tools(); }, xray() { shade = shade === 'xray' ? 'mat' : 'xray'; paintAs(); tools(); }, dims() { dims = !dims; dirty = true; tools(); },
   turnview() { face = (face + 1) % 4; [orb.az, orb.el] = [[0.75, 0.52], [0, 0.02], [Math.PI / 2, 0.02], [-Math.PI / 2, 1.55]][face]; dirty = true; tools(); },
   tilt: startTilt, follow() { follow = !follow; if (follow) { views.wideRide = { ...orb, t: orb.t.clone() }; orb.d = 900; orb.el = 0.6; } else if (views.wideRide) Object.assign(orb, views.wideRide); dirty = true; tools(); },
@@ -432,13 +438,13 @@ document.addEventListener('click', e => { const b = e.target.closest('button'); 
   else if (d.open) { const p = store.list.find(p => p.id === d.open); if (p) { openBot(p.d, p.id); location.hash = S.order === 'ok' ? (S.track < 4 ? 'parent' : 'build') : S.order === 'sent' ? 'parent' : S.made ? 'shop' : 'idea'; } }
   else if (d.ready) { const r = READY[+d.ready]; openBot(cfgRow(r), newId()); S.name = r[0]; S.prog = EXAMPLES[r[5]][1](); S.made = true; save(); location.hash = 'shop'; }
   else if (d.del) { const i = store.list.findIndex(p => p.id === d.del); if (i >= 0) { gone = { i, x: store.list.splice(i, 1)[0] }; if (gone.x.id === store.cur) { store.cur = newId(); load(null); rebuild(); } keep(); draw(true); } }
-  else if (d.simple) { store.simple = d.simple === '1'; document.body.classList.toggle('simple', store.simple); if (store.simple) { shade = 'mat'; dims = false; if (S.mode === 'code') S.mode = 'prog'; } keep(); draw(true); }
+  else if (d.simple) { store.simple = d.simple === '1'; document.body.classList.toggle('simple', store.simple); if (store.simple) { if (shade !== 'cut') shade = 'mat'; dims = false; if (S.mode === 'code') S.mode = 'prog'; } keep(); draw(true); }
   else if (d.side) { side = d.side; draw(); } else if (d.live) { sim?.halt(); liveTab = d.live; draw(); tools(); } else if (d.tip) { draft = d.tip; guess = ''; byVoice = false; sendAsk(); }
   else if (d.mode) { stopRun(); S.mode = d.mode; sel = -1; draw(true); tools(); }
   else if (d.add) { stopRun(); remember(); const at0 = sel >= 0 ? sel + 1 : S.prog.length, n = [op(d.add)]; if (OPS[d.add].open) n.push(op('end')); S.prog.splice(at0, 0, ...n); sel = at0; draw(true); document.querySelector('.prog .sel')?.scrollIntoView({ block: 'nearest' }); }
   else if (d.i) { stopRun(); sel = sel === +d.i ? -1 : +d.i; draw(true); document.querySelector('.prog .sel')?.scrollIntoView({ block: 'nearest' }); } else if (d.e) edit(d.e);
   else if (d.ex) { stopRun(); remember(); S.prog = EXAMPLES[d.ex][1](); sel = -1; resetSim(); tools(); draw(true); } else if (d.file) saveFile(+d.file); });
-document.addEventListener('input', e => { if (e.target.id === 'exp') { expT = e.target.value / 100; tilt = null; dirty = true; } if (e.target.id === 'say') { clearTimeout(demoT); demoOn = false; draft = e.target.value; guess = ''; byVoice = false; $('#send').hidden = !draft.trim(); $('#mic').hidden = !!draft.trim(); } if (e.target.id === 'rname') { S.name = e.target.value; save(); } });
+document.addEventListener('input', e => { if (e.target.id === 'exp') { expT = e.target.value / 100; tilt = null; dirty = true; } if (e.target.id === 'cut') cutTo(+e.target.value); if (e.target.id === 'say') { clearTimeout(demoT); demoOn = false; draft = e.target.value; guess = ''; byVoice = false; $('#send').hidden = !draft.trim(); $('#mic').hidden = !!draft.trim(); } if (e.target.id === 'rname') { S.name = e.target.value; save(); } });
 document.addEventListener('change', e => { const k = e.target.dataset.chk; if (k) { S[k] = e.target.checked; rebuild(); draw(true); } });
 // пульт: держать кнопку или стрелку
 const man = v => { if (!sim || !riding() || (view === 'live' ? link < 2 || liveTab !== 'pad' || askOpen : S.mode !== 'pad') || sim.fall) return; sim.fast = padFast; sim.man = v; if (v) say(); };
@@ -464,6 +470,6 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => ({ store: (save(), store) 
 window.claude?.use?.('downloads').then(d => { downloads = d; }).catch(() => {});
 const use = (n, f) => window.claude?.use?.(n).then(x => { f(x); const g = $('#eng'); if (g && talking() && !busy && !listening && document.activeElement?.id !== 'say' && !draft && !demoOn) draw(); else if (g) g.textContent = engine(); }).catch(() => {});
 use('sample', x => { sample = x; }); use('dictation', useVoice); use('tts', x => { tts = x; });
-window.Cloud?.attach({ get store() { return store; }, S, save, keep, draw, say, photo, pic, newId, est: () => est, R: () => R, view: () => view, reopen(d, id) { openBot(d, id); if (riding()) resetSim(); tools(); }, forget() { gone = null; }, blank() { store.cur = newId(); load(null); rebuild(); } });
-window.__rs = { photo, pic, cfgRow, READY, STEPS, sendIdea, useVoice, setAI(x) { sample = x; }, get view() { return view; }, S, get sim() { return sim; }, get R() { return R; }, files };
+window.Cloud?.attach({ setAI(x) { sample = x; const g = $('#eng'); if (g) g.textContent = engine(); }, get store() { return store; }, S, save, keep, draw, say, photo, pic, newId, est: () => est, R: () => R, view: () => view, reopen(d, id) { openBot(d, id); if (riding()) resetSim(); tools(); }, forget() { gone = null; }, blank() { store.cur = newId(); load(null); rebuild(); } });
+window.__rs = { photo, pic, cfgRow, say, READY, STEPS, sendIdea, useVoice, setAI(x) { sample = x; }, get view() { return view; }, S, get sim() { return sim; }, get R() { return R; }, files };
 }

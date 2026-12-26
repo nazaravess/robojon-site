@@ -4,7 +4,7 @@ window.Cloud = (() => {
   const WHO = 'robojon-who', SYN = 'robojon-sync', LOCAL = ['chat', 'ask', 'options', 'order', 'track', 'step', 'tab', 'mode'];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-  let app, kc, c = null, who = null, open = false, kids = null, orders = [], demo = false, err = '', busy = false, syncing = false, last = 0;
+  let app, kc, c = null, who = null, open = false, kids = null, orders = [], demo = false, err = '', busy = false, syncing = false, last = 0, aiOff = false;
   const kid = () => kc ||= supabase.createClient(NET.url, NET.key, { auth: { storageKey: 'robojon-kid', detectSessionInUrl: false } });
   const ok = r => { if (r.error) throw r.error; return r.data; }, rpc = async (n, a) => ok(await c.rpc(n, a));
   const clean = d => { const x = { ...d }; for (const k of LOCAL) delete x[k]; return x; };
@@ -31,7 +31,7 @@ window.Cloud = (() => {
           else if (!syn[id] && mark(p.d) !== mark(d)) { const n = app.newId() + L.length; if (app.store.cur === id) app.store.cur = n; p.id = n; L.push({ id, d: { ...d, made: true } }); syn[id] = mark({ ...d, made: true }); changed = true; } // два разных робота под одним номером: оставляем оба
           else if (mark(p.d) === syn[id] && mark(d) !== syn[id]) { p.d = { ...p.d, ...d }; syn[id] = mark(p.d); if (id === app.store.cur) app.reopen(p.d, id); changed = true; } }
         for (const p of [...L]) if (syn[p.id] && !far.has(p.id)) { if (mark(p.d) === syn[p.id] && p.id !== app.store.cur) { L.splice(L.indexOf(p), 1); changed = true; } delete syn[p.id]; }
-        orders = await rpc('kid_orders'); changed = status() || changed; last = Date.now();
+        orders = await rpc('kid_orders'); await look(); changed = status() || changed; last = Date.now();
       } else for (const id of Object.keys(syn)) if (!L.some(p => p.id === id)) { await drop(id); delete syn[id]; }
       put(SYN, syn); app.keep();
       for (const p of [...L]) if (p.d.made && mark(p.d) !== syn[p.id]) await push(p, syn);
@@ -40,12 +40,23 @@ window.Cloud = (() => {
   }
   function adopt(w) { // сменился ребёнок: сохранённых чужих роботов убираем с экрана, несохранённых не трогаем
     const was = read(WHO); if (was && was.key !== w.key) { const syn = read(SYN) || {}; app.store.list.splice(0, 1e9, ...app.store.list.filter(p => mark(p.d) !== syn[p.id])); put(SYN, null); if (!app.store.list.some(p => p.id === app.store.cur)) app.blank(); app.keep(); }
-    who = w; demo = false; put(WHO, w); }
+    who = w; demo = false; put(WHO, w); mind(); }
+  /* умный наставник: вопрос уходит на наш сервер, там ядро выбирает модель */
+  const NOTE = { limit: 'На сегодня вопросы к ИИ закончились, завтра будут новые.', budget: 'ИИ сегодня отдыхает.', busy: 'ИИ ещё думает над прошлым вопросом.', fail: 'ИИ сейчас не ответил.', net: 'Нет связи с сервером.', off: 'ИИ на сервере ещё не включён.', parent: 'Умного наставника включает родитель.' };
+  async function call(body, signal) {
+    const t = (await c.auth.getSession()).data.session?.access_token; let a;
+    try { a = await (await fetch(NET.url + '/functions/v1/core', { method: 'POST', signal, headers: { apikey: NET.key, authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ ...body, kid: who?.kid }) })).json(); } catch (e) { throw { code: 'net', note: NOTE.net }; }
+    if (a.err) { if (a.err === 'off') { aiOff = true; mind(); } if (a.err === 'parent') { who.ai = false; mind(); } throw { code: a.err, note: NOTE[a.err] || NOTE.fail }; } return a;
+  }
+  const brain = { label: 'Отвечает искусственный интеллект. Он может ошибаться.', core: (b, signal) => call({ ...b, chat: b.chat.slice(-14).map(m => ({ who: m.who, text: m.text })) }, signal) };
+  const mind = () => app.setAI(who?.ai && !aiOff ? brain : null);
+  const hint = () => !open ? '' : !who ? 'Понимаю только знакомые слова. С кодом от родителя (шаг «Заказ») отвечает ИИ.' : aiOff ? 'ИИ на сервере ещё не включён, понимаю только знакомые слова.' : !who.ai ? 'ИИ включает родитель в кабинете. Пока понимаю только знакомые слова.' : '';
+  async function look() { const r = ok(await c.from('kids').select('ai_at').eq('id', who.kid)); if (r[0] && !!r[0].ai_at !== !!who.ai) { who.ai = !!r[0].ai_at; put(WHO, who); mind(); } }
   async function find() {
     const s = (await kid().auth.getSession()).data.session;
-    if (s) { const r = ok(await kid().from('kids').select('id,nick')); if (r[0]) { c = kid(); return adopt({ key: r[0].id, kid: r[0].id, nick: r[0].nick, own: true }); } await kid().auth.signOut({ scope: 'local' }); }
-    const u = await net.user(); if (!u) return; kids = ok(await net.sb().from('kids').select('id,nick').eq('parent', u.id).order('created_at'));
-    const w = read(WHO), k = w && kids.find(k => k.id === w.key); if (k) { c = net.sb(); adopt({ key: k.id, kid: k.id, nick: k.nick }); }
+    if (s) { const r = ok(await kid().from('kids').select('id,nick,ai_at')); if (r[0]) { c = kid(); return adopt({ key: r[0].id, kid: r[0].id, nick: r[0].nick, own: true, ai: !!r[0].ai_at }); } await kid().auth.signOut({ scope: 'local' }); }
+    const u = await net.user(); if (!u) return; kids = ok(await net.sb().from('kids').select('id,nick,ai_at').eq('parent', u.id).order('created_at'));
+    const w = read(WHO), k = w && kids.find(k => k.id === w.key); if (k) { c = net.sb(); adopt({ key: k.id, kid: k.id, nick: k.nick, ai: !!k.ai_at }); }
   }
   async function act(f) { if (busy) return; busy = true; err = ''; try { await f(); } catch (e) { err = net.human(e); } busy = false; app.draw(true); if (err) document.getElementById('cl-err')?.scrollIntoView({ block: 'nearest' }); }
   const errline = () => `<p id="cl-err" role="alert" style="color:var(--bad)">${esc(err)}</p>`;
@@ -68,13 +79,14 @@ window.Cloud = (() => {
   document.addEventListener('click', e => { const b = e.target.closest('[data-cl]'), k = b?.dataset.cl; if (!k) return;
     if (k === 'demo') { demo = true; if (app.S.order === 'none') app.S.order = 'sent'; app.draw(); }
     if (k === 'send') send();
-    if (k === 'pick') act(async () => { const x = kids.find(x => x.id === b.dataset.id); c = net.sb(); adopt({ key: x.id, kid: x.id, nick: x.nick }); await sync(true); });
-    if (k === 'out') act(async () => { await sync(false); if (who.own) await kid().auth.signOut({ scope: 'local' }); app.store.list.length = 0; put(SYN, null); put(WHO, null); who = null; orders = []; app.blank(); app.keep(); await find(); });
+    if (k === 'flag') { b.disabled = true; call({ op: 'flag', id: b.dataset.id, text: b.parentElement.firstChild.data }).then(() => { b.textContent = 'Спасибо, мы посмотрим'; }, () => { b.disabled = false; }); }
+    if (k === 'pick') act(async () => { const x = kids.find(x => x.id === b.dataset.id); c = net.sb(); adopt({ key: x.id, kid: x.id, nick: x.nick, ai: !!x.ai_at }); await sync(true); });
+    if (k === 'out') act(async () => { await sync(false); if (who.own) await kid().auth.signOut({ scope: 'local' }); app.store.list.length = 0; put(SYN, null); put(WHO, null); who = null; mind(); orders = []; app.blank(); app.keep(); await find(); });
   });
   document.addEventListener('submit', e => { if (e.target.id !== 'cl-code') return; e.preventDefault(); const code = document.getElementById('cl-in').value; act(async () => {
     if (!(await kid().auth.getSession()).data.session) ok(await kid().auth.signInAnonymously()); c = kid(); await rpc('join_kid', { p_code: code }); await find(); await sync(true); }); });
   return {
-    on: () => open && !demo, linked: () => !!who, send() { who ? send() : (location.hash = 'parent'); }, panel,
+    hint, on: () => open && !demo, linked: () => !!who, send() { who ? send() : (location.hash = 'parent'); }, panel,
     async attach(a) { app = a; let x; try { x = (await (await fetch(NET.url + '/auth/v1/settings', { headers: { apikey: NET.key } })).json()).external; } catch { return; }
       if (!x?.anonymous_users) return; open = true; const quiet = f => f.catch(() => {});
       if (app.S.order === 'sent' && !read(WHO)) app.S.order = 'none';
