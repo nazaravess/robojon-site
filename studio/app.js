@@ -235,7 +235,7 @@ const seg = (attr, list, cur) => `<div class="seg">${list.map(([k, n]) => `<butt
 const PANEL = {
   home() {
     const L = store.list;
-    return `<div class="col home"><button class="go big1" data-a="newbot"><svg viewBox="0 0 24 24" aria-hidden="true">${icon.idea}</svg><span>Придумать нового робота<small>Расскажи голосом или напиши</small></span></button>
+    return `<div class="col home"><button class="go big1" data-a="newbot"><svg viewBox="0 0 24 24" aria-hidden="true">${icon.idea}</svg><span>Придумать нового робота<small>Расскажи голосом или напиши</small></span></button>${window.Cloud?.tasks?.() || ''}
     ${L.length || gone ? `<h3>Мои роботы</h3><div class="bots">${gone ? `<p class="tip undo">Робот «${esc(gone.x.d.name)}» удалён. <button class="ghost" data-a="undel">Вернуть</button></p>` : ''}${L.map(p => { const d = p.d, st = d.order === 'ok' ? TRACKN[d.track | 0] : d.made ? ORDER[d.order] || ORDER.none : 'идея'; return `<div class="bot"><button class="open" data-open="${esc(p.id)}"><img alt="" src="${pic(d)}"><b>${esc(d.name || 'Робот')}</b><small>${st}</small></button><button class="x" data-del="${esc(p.id)}" aria-label="Удалить робота ${esc(d.name || '')}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`; }).join('')}</div>` : ''}
     <h3>Взять готового и переделать</h3><p class="note">Девять видов роботов. Любого можно перекрасить, увеличить и дать ему другую насадку.</p><div class="bots">${READY.map((r, i) => `<div class="bot"><button class="open" data-ready="${i}"><img alt="" src="${pic(cfgRow(r))}"><b>${r[0]}</b><small>${r[6]}</small></button></div>`).join('')}</div>
     <h3>Как показывать</h3>${seg('simple', [['1', 'Просто'], ['0', 'Подробно']], store.simple ? '1' : '0')}<p class="note">${store.simple ? 'Главное без лишних чисел, крупные блоки.' : 'Все числа, размеры, вид «рентген», код для платы и файлы.'} Переключить можно в любой момент, робот не изменится.</p></div>`;
@@ -345,7 +345,7 @@ function files() { const duo = S.kind === 'duo', id = duo ? `${S.body}-${R.W.d}`
   { title: 'Тот же лист, чтобы посмотреть', name: `${APP.toLowerCase()}-${id}-laser.svg`, make: () => svgFile({ ...R, sheetSkipPlates: S.cardboard }) }];
   if (S.cardboard) a.push({ title: 'Шаблон корпуса для картона', name: `${APP.toLowerCase()}-${id}-karton.svg`, make: () => svgFile(R) });
   R.P.forEach(p => a.push({ title: p.name + ' для 3D-печати' + (p.n > 1 ? `, ${p.n} шт.` : ''), name: `${APP.toLowerCase()}-${!duo ? S.kind + '-' + (p.id === 'tool' ? S.tool : p.id) + '-' + S.wheels : p.id === 'tool' ? S.tool + '-' + S.body : 'wheel-' + R.W.d}.stl`, make: () => stl(p.g, p.id) })); return a; }
-async function saveFile(i) { const f = files()[i], m = $('#fmsg'); if (!downloads) { m.textContent = 'Скачивание здесь недоступно. Откройте страницу на claude.ai под своим входом.'; return; }
+async function saveFile(i) { const f = files()[i], m = $('#fmsg'); if (!downloads) { m.textContent = 'Сохранить файл здесь не получится. Откройте Студию на robojon.com.'; return; }
   try { const d = f.make(), type = f.name.endsWith('svg') ? 'image/svg+xml' : 'application/octet-stream'; await downloads.save({ filename: f.name, data: new Blob([d], { type }) }); m.textContent = 'Файл отдан на сохранение: ' + f.name; } catch { m.textContent = 'Файл не сохранён. Нажмите ещё раз и подтвердите.'; } }
 
 /* ---------- управление ---------- */

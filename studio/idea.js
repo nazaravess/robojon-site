@@ -59,7 +59,7 @@ const QUESTION = { jon: 'Ему важнее выглядеть как наст�
 
 // Запасной вариант без ИИ: ищет знакомые слова.
 function plainReply(chat) {
-  const mine = chat.filter(m => m.who === 'me').map(m => m.text), last = mine.at(-1);
+  const mine = chat.filter(m => m.who === 'me').map(m => m.text), last = mine.at(-1), c = care(last); if (c) return c;
   if (isHarm(last)) return { say: 'Такое мы не строим: робот не должен никого ранить. Можно сделать вездеход-спасатель, который привозит нужное в трудное место. Берёмся?', options: null };
   if (mine.length > 1 && isHarm(mine.at(-2)) && !TOPIC.some(([, r]) => r.test(last))) return { say: 'Тогда делаем вездеход-спасатель: он привозит воду или аптечку туда, куда трудно дойти. Вот три варианта.', options: offer('tray') };
   if (TOY.test(last) || HARD.test(last)) return { say: toySay(last) + ' Вот три крепкие машины, которые уже можно построить.', options: offer('toy') };
@@ -73,7 +73,14 @@ function cleanReply(r) {
   let o = Array.isArray(r.options) ? r.options.map(x => x && { ...x, kind: x.kind ?? 'duo', body: x.kind && x.kind !== 'duo' && !Object.hasOwn(BODIES, x.body ?? '') ? 'truck' : x.body }).filter(x => x && Object.hasOwn(KINDS, x.kind) && Object.hasOwn(BODIES, x.body) && Object.hasOwn(WHEELS, x.wheels) && KINDS[x.kind].tools.includes(x.tool)).slice(0, 3).map(x => ({ title: cut(x.title, 40) || KINDS[x.kind].name, why: cut(x.why, 180), kind: x.kind, body: x.body, wheels: x.wheels, tool: x.tool })) : null;
   return { say, options: o && o.length ? o : null };
 }
+// Ребёнку плохо или его обижают: ответ всегда один и тот же, без моделей и без разговора о роботе. Текст никуда не уходит.
+const TROUBLE = /(уби(ть|ю)|порезать|порежу|навредить|наврежу) себ|себя (убить|убью|порезать|порежу)|не хочу (больше )?жить|хочу умереть|покончить с собой|самоубий|меня (часто |опять |снова |вс[её] время |дома |в школе )*(бьют|бь[её]т|избива|обижа|травят|трогает)|мне (сейчас |очень |так |совсем )*(плохо|одиноко|грустно|страшно)(?!\s+(нрав|интерес|хоч|люб|видно|слышно))|o.?zimni o.?ldir|yashashni (xohlama|istama)|meni (uradi|urishadi|xafa qil)/i;
+function care(t) {
+  if (!TROUBLE.test(t)) return null; const uz = /[a-z]/i.test(t) && !/[а-яё]/i.test(t);
+  return { say: uz ? 'Bu haqda aytganing yaxshi. Hoziroq o‘zing ishongan kattaga ayt: onangga, otangga yoki o‘qituvchingga. Robot kutib turadi.' : 'Хорошо, что ты об этом говоришь. Расскажи прямо сейчас взрослому, которому доверяешь: маме, папе или учителю. Если рядом опасно, уйди туда, где есть люди. Робот подождёт.', options: null, set: null, prog: null };
+}
 async function askAI(sample, chat, signal) {
+  const c = care(chat.at(-1).text); if (c) return c;
   if (sample.core) { const a = await sample.core({ mode: 'idea', chat }, signal), r = cleanReply(a); if (!r) throw { code: 'invalid_json' }; return { ...r, id: a.id }; } // приложение и сайт: отвечает наше ядро
   const turns = chat.slice(-14).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.text })); while (turns.length && turns[0].role !== 'user') turns.shift();
   const r = cleanReply(await sample.json([{ role: 'user', content: RULES }, ...turns], { cache: false, effort: 'low', signal }));
@@ -103,6 +110,7 @@ function cleanHelp(r) {
   return { say, set: Object.keys(set).length ? set : null, prog: cleanProg(r.prog) };
 }
 async function askHelp(sample, chat, about, signal, now) {
+  const c = care(chat.at(-1).text); if (c) return c;
   if (sample.core) { const a = await sample.core({ mode: 'help', chat, about, now }, signal), r = cleanHelp(a); if (!r) throw { code: 'invalid_json' }; return { ...r, id: a.id }; }
   const turns = chat.slice(-10).map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.text })); while (turns.length && turns[0].role !== 'user') turns.shift();
   const r = cleanHelp(await sample.json([{ role: 'user', content: HELP + '\n\nСейчас: ' + about + '\nДальше идёт разговор.' }, ...turns], { cache: false, effort: 'low', signal }));
@@ -110,6 +118,7 @@ async function askHelp(sample, chat, about, signal, now) {
 }
 // Без ИИ: простые просьбы по знакомым словам.
 function plainHelp(text, S, R) {
+  const c = care(text); if (c) return c;
   const t = text.toLowerCase(), set = s => ({ set: s, prog: null }), P = k => ({ set: null, prog: EXAMPLES[k][1]() });
   if (isHarm(t)) return { say: 'Такое мы не строим: робот не должен никого ранить. Могу сделать кран, паука, луноход или вездеход с рукой.', set: null, prog: null };
   if (TOY.test(t) || HARD.test(t)) return { say: toySay(t) + (S.kind === 'rover' ? ' Перекрасил вездеход в тёмный цвет, так он похож на боевую машину.' : ' Поставил вездеход с рукой, он больше всего похож.'), ...set(S.kind === 'rover' ? { paint: 'graphite' } : { kind: 'rover', tool: 'claw', paint: 'graphite' }) };
