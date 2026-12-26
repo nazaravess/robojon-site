@@ -50,7 +50,8 @@ MODS.push((() => {
     return where + (has('store') ? `<div class="acts">${o.step === 5 && missing(o.no) ? `<a class="ghost" href="#store">Приёмка: ждём ещё ${missing(o.no)}</a>` : b(...[['made', o.no, 'Детали приняты'], ['ship', o.no, 'Коробка отправлена'], ['arrive', o.no, 'Коробка у семьи']][o.step - 5])}${s}</div>` : '');
   }
   const about = d => esc(BOT.ready() ? BOT.about(d) : '');
-  const card = o => `<article class="case">${pic(o.pic)}<div><h2>${o.no}. ${esc(o.name)}</h2><p class="dim">${o.nick ? esc(o.nick) + ', ' : ''}${date(o.created_at)}, предварительно ${sum(o.est)}<br>${about(o.d)}</p>${o.idea ? `<p class="idea">«${esc(o.idea)}»</p>` : ''}<div class="act">${acts(o)}</div>${o.stop ? '' : making(o)}${inside(o)}${o.stop ? '' : steps(o)}${has('coordinator') ? talk(o.no, false) : ''}</div></article>`;
+  const pics = {};
+  const card = o => `<article class="case">${pic(pics[o.no + o.pv])}<div><h2>${o.no}. ${esc(o.name)}</h2><p class="dim">${o.nick ? esc(o.nick) + ', ' : ''}${date(o.created_at)}, предварительно ${sum(o.est)}<br>${about(o.d)}</p>${o.idea ? `<p class="idea">«${esc(o.idea)}»</p>` : ''}<div class="act">${acts(o)}</div>${o.stop ? '' : making(o)}${inside(o)}${o.stop ? '' : steps(o)}${has('coordinator') ? talk(o.no, false) : ''}</div></article>`;
   return {
     id: 'pult',
     async load() {
@@ -59,6 +60,8 @@ MODS.push((() => {
       const bots = script(FILES.bot).then(() => BOT.load()).catch(() => {}); // без чертежей пульт всё равно работает
       [[O, sup], apps, team, inv, part] = await Promise.all([get(), has('coordinator') ? net.rows(s.from('applications').select('*').order('id', { ascending: false }).limit(200)) : [], has('owner') ? net.rpc('team_list') : [], has('owner') ? net.rpc('invite_list') : [], has('coordinator') || has('store') ? net.rpc('partner_list') : part]);
       await bots;
+      const want = O.filter(o => o.pv && !pics[o.no + o.pv]); // картинки: один раз на заказ, пачками
+      for (let i = 0; i < want.length; i += 40) { const l = want.slice(i, i + 40), m = await net.rpc('team_pics', { p_nos: l.map(o => o.no) }).catch(() => ({})); for (const o of l) if (m[o.no]) pics[o.no + o.pv] = m[o.no]; }
       const todo = has('coordinator') && BOT.ready() ? O.filter(o => o.step === 3 && !o.stop && (!sup.kits[o.no] || sup.stale.includes(o.no)) && !bad[o.no]) : []; // состав считаем сами, как только робот прошёл проверку
       for (const o of todo) try { sup.kits[o.no] = await net.rpc('save_kit', { p_no: o.no, p_kit: BOT.kit(o.d) }); } catch { bad[o.no] = true; }
     },
