@@ -92,3 +92,5 @@ form{display:grid;gap:12px}label,legend{font-size:15px}input:not([type=checkbox]
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:359px){.top .logo b{display:none}}
+
+.age{display:inline-block;border:1px solid currentColor;border-radius:6px;padding:0 7px;margin-right:6px;font-weight:700}

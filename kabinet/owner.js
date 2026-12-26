@@ -2,7 +2,7 @@
 MODS.push((() => {
   const S = [['margin', 'Наша наценка, %'], ['pack', 'Сборка коробки, сум'], ['carton', 'Коробка и упаковка, сум'], ['ship', 'Доставка, сум'], ['laser_m', 'Лазер без партнёра, сум за метр'], ['laser_min', 'Минимум за лазер без партнёра, сум']];
   const LV = { talk: 'Разговор', build: 'Сборка робота', code: 'Программа' };
-  let W = null, AI = null, TE = [], G = null;
+  let W = null, AI = null, TE = [], G = null, sure = false;
   const usd = n => '$' + (+n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const table = (h, rows) => `<div class="tblw"><table class="tbl"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   function money() {
@@ -11,6 +11,7 @@ MODS.push((() => {
       <h2>Выплаты</h2>${W.owe.length ? `<section class="box"><ul class="rows">${W.owe.map(x => `<li><span><b>${esc(x.name)}, ${sum(x.sum)}</b>${x.t === 'shop' ? 'мастерская' : 'поставщик'}, ${esc(x.contact)}<br>заказы ${x.orders.join(', ')}</span><button class="ghost" data-pay="${x.t}" data-ids="${x.ids.join()}">Выплачено</button></li>`).join('')}</ul></section>` : nothing('Никому не должны', 'Долг появляется, когда склад принял детали.')}
       <h2>Оплаченные заказы</h2>${W.money.length ? `<section class="box">${table(['Заказ', 'Цена', 'Себестоимость', 'Наша доля', 'Шаг'], W.money.map(m => [m.no, sum(m.price), m.counted ? sum(m.base) : 'не считали', m.counted && !m.stopped ? sum(m.price - m.base) : '', m.stopped ? 'остановлен' : `${m.step} из 8`]))}</section>` : nothing('Оплат ещё не было', '')}
       <div class="g2"><form class="box" data-form="settings"><h2>Как считается цена</h2><p class="dim">К себестоимости прибавляется наценка, потом цена округляется вверх до 500 сум. Уже отправленные родителям цены не меняются.</p>${S.map(([k, n]) => field('st-' + k, n, 'inputmode="decimal" required', W.settings[k])).join('')}${field('st-store_addr', 'Адрес склада, его видят партнёры', 'maxlength="200"', W.settings.store_addr)}<button class="go">Сохранить</button></form>
+      <section class="box"><h2>Приём оплаты: ${D.work.pay ? 'открыт' : 'закрыт'}</h2><p>${D.work.pay ? 'Координатор может отметить оплату от семьи.' : 'Откройте, когда есть компания и счёт в банке и юрист всё проверил. До этого можно запускать только пробные заказы без денег.'}</p>${D.work.pay ? '<button class="ghost" data-payopen="">Закрыть</button>' : sure ? '<p class="stopline">Компания зарегистрирована и счёт открыт?</p><div class="acts"><button class="go" data-payopen="1">Да, открыть</button><button class="link" data-sure="">Нет</button></div>' : '<button class="ghost" data-sure="1">Открыть приём оплаты</button>'}</section>
       <section class="box"><h2>Сколько нас</h2><ul class="plist">${[['Семей', c.families], ['Детей', c.kids], ['Роботов', c.robots], ['Заказов всего', c.orders], ['Остановлено', c.stopped]].map(([n, v]) => `<li><b>${n}</b><em>${v}</em></li>`).join('')}</ul></section></div>`;
   }
   function ai() {
@@ -32,6 +33,7 @@ MODS.push((() => {
     [G.ai, 'Умный наставник', G.ai ? 'Отвечает.' : 'Нужен ключ Anthropic на сервере, потом один вопрос в Студии.', '#ai', 'Пределы расхода'],
     [G.done > 0, 'Пробный заказ до конца', G.done ? `Доехало до семьи: ${G.done}.` : 'Закажите одного робота себе и проведите его через все шаги: так найдётся то, чего не видно на экране.', '#team', 'Открыть пульт'],
     [week, 'Копия данных за неделю', G.copy_at ? `Последняя: ${date(G.copy_at)}.` : 'Ещё не скачивали.', '#log', 'Скачать'],
+    [D.work.pay, 'Приём оплаты', D.work.pay ? 'Открыт.' : 'Закрыт: сначала компания и счёт в банке. Пробный заказ для себя можно запустить и так.', '#money', 'Подробнее'],
     [G.open, 'Регистрация для всех', G.open ? 'Открыта.' : 'Сейчас вход по приглашению. Открываем после проверки юристом.', '#staff', 'Приглашения']]; };
   const start = () => { const l = plan(), n = l.filter(x => x[0]).length; return `<h1>Запуск</h1><p class="lead">Готово ${n} из ${l.length}. Наценка сейчас ${dec(G.margin)}%.</p><section class="box"><ul class="rows ready">${l.map(([ok, h, p, to, go]) => `<li class="${ok ? 'on' : ''}"><i aria-label="${ok ? 'готово' : 'не готово'}">${ok ? ic('ok') : ''}</i><span><b>${h}</b>${p}</span>${to && !ok ? `<a class="ghost" href="${to}">${go}</a>` : ''}</li>`).join('')}</ul></section>
     <h2>Сбои у людей на экране</h2>${G.oops.length ? `<section class="box"><ul class="rows">${G.oops.map(x => `<li><span><b>${esc(x.msg)}</b>${esc(x.page)}, раз: ${x.n}, ${date(x.last_at)}, ${esc(x.ua)}</span><button class="link" data-oops="${esc(x.key)}">Убрать</button></li>`).join('')}</ul></section>` : nothing('Сбоев нет', 'Если у кого-то сломается страница, ошибка появится здесь сама.')}`; };
@@ -46,6 +48,8 @@ MODS.push((() => {
     click(d) {
       if (d.teach) run(() => net.rpc('set_teacher', { p_email: d.teach, p_school: '', p_on: !!d.on }), d.on ? 'Вход открыт.' : 'Вход закрыт.');
       if (d.pay) run(() => net.rpc('mark_paid', { p_type: d.pay, p_ids: d.ids.split(',').map(Number) }), 'Отмечено.');
+      if ('sure' in d) { sure = !!d.sure; draw(); }
+      if ('payopen' in d) run(() => net.rpc('pay_open', { p_on: !!d.payopen }).then(() => { sure = false; }), d.payopen ? 'Приём оплаты открыт.' : 'Приём оплаты закрыт.');
       if (d.oops) run(() => net.rpc('oops_done', { p_key: d.oops }), 'Убрали.');
       if (d.flag) run(() => net.rpc('core_flag_done', { p_id: d.flag }), 'Жалоба закрыта.');
       if (d.aioff) run(() => net.rpc('core_limits', { p: { usd_day: 0 } }), 'ИИ выключен для всех.');

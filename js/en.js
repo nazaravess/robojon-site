@@ -10,6 +10,7 @@ const EN = {
   // меню и низ страницы
   'Роботы': 'Robots', 'Родителям': 'For parents', 'Мирные роботы': 'Safe robots', 'Мастерским': 'For workshops', 'Школам': 'For schools', 'О проекте': 'About',
   'Придумать робота': 'Create a robot', 'Разделы': 'Sections', 'Войти': 'Sign in', 'Меню': 'Menu', 'Внизу страницы': 'Footer', 'Кабинеты': 'Accounts',
+  'Для детей с 7 лет. Наставник в Студии это искусственный интеллект: он может ошибаться и только советует.': 'For ages 7 and up. The mentor in the Studio is artificial intelligence: it can make mistakes and only gives advice.',
   'Мирные роботы, которых придумали дети. Проект готовит первый пилот в Ташкенте.': 'Safe robots invented by kids. We are preparing our first pilot in Tashkent.',
   'Примеры кабинетов': 'Sample accounts', 'Что мы храним': 'What we store', 'Правила': 'Terms',
   'При поддержке Туринского политехнического университета в Ташкенте': 'Supported by Turin Polytechnic University in Tashkent',

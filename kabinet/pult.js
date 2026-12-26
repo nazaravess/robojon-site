@@ -49,13 +49,13 @@ MODS.push((() => {
     if (o.step === 2) return has('moderator') ? `<div class="acts">${b('peace', o.no, 'Безопасно, пропустить')}${s}</div>` : '<p>Ждёт модератора.</p>';
     if (o.step === 3 || (o.step === 4 && !o.approved_at)) return `${o.step === 4 ? `<p>Ждёт родителя. Цена ${sum(o.price)}, до ${date(o.price_until)}.</p>` : ''}${has('coordinator') ? `<form data-form="quote" data-no="${o.no}">${field('q-price-' + o.no, 'Цена для семьи, сум', 'inputmode="numeric" required pattern="[0-9 ]{4,11}"', (o.step === 3 && sup.kits[o.no]?.total) || o.price || o.est)}${field('q-days-' + o.no, 'Срок', 'maxlength="40"', o.days || SITE.term[0])}<button class="${o.step === 3 ? 'go' : 'ghost'}">${o.step === 3 ? 'Отправить цену родителю' : 'Обновить цену'}</button></form>` : ''}${s}`;
     const where = o.phone ? `<p>Телефон ${esc(o.phone)}<br>${esc(o.address)}</p>` : '';
-    if (o.step === 4) return `<p>Родитель одобрил ${sum(o.price)}.</p>${where}<div class="acts">${has('coordinator') ? b('paid', o.no, 'Оплата получена') : ''}${s}</div>`;
+    if (o.step === 4) return `<p>Родитель одобрил ${sum(o.price)}.</p>${D.work.pay ? '' : '<p class="stopline">Приём оплаты закрыт: нет компании и счёта. Деньги с семьи не берите, даже переводом на карту.</p>'}${where}<div class="acts">${D.work.pay ? (has('coordinator') ? b('paid', o.no, 'Оплата получена') : '') : has('owner') ? b('paid', o.no, 'Запустить как пробный, без денег', 'ghost') : ''}${s}</div>`;
     if (o.step === 8) return '<p class="fine">Робот у семьи.</p>';
     return where + (has('store') ? `<div class="acts">${o.step === 5 && missing(o.no) ? `<a class="ghost" href="#store">Приёмка: ждём ещё ${missing(o.no)}</a>` : b(...[['made', o.no, 'Детали приняты'], ['ship', o.no, 'Коробка отправлена'], ['arrive', o.no, 'Коробка у семьи']][o.step - 5])}${s}</div>` : '');
   }
   const about = d => esc(BOT.ready() ? BOT.about(d) : '');
   const pics = {};
-  const card = o => `<article class="case">${pic(pics[o.no + o.pv])}<div><h2>${o.no}. ${esc(o.name)}</h2><p class="dim">${o.nick ? esc(o.nick) + ', ' : ''}${date(o.created_at)}, предварительно ${sum(o.est)}<br>${about(o.d)}</p>${o.idea ? `<p class="idea">«${esc(o.idea)}»</p>` : ''}<div class="act">${acts(o)}</div>${o.stop ? '' : making(o)}${inside(o)}${o.stop ? '' : steps(o)}${has('coordinator') ? talk(o.no, false) : ''}</div></article>`;
+  const card = o => `<article class="case">${pic(pics[o.no + o.pv])}<div><h2>${o.no}. ${esc(o.name)}</h2><p class="dim">${o.trial ? 'пробный, ' : ''}${o.nick ? esc(o.nick) + ', ' : ''}${date(o.created_at)}, предварительно ${sum(o.est)}<br>${about(o.d)}</p>${o.idea ? `<p class="idea">«${esc(o.idea)}»</p>` : ''}<div class="act">${acts(o)}</div>${o.stop ? '' : making(o)}${inside(o)}${o.stop ? '' : steps(o)}${has('coordinator') ? talk(o.no, false) : ''}</div></article>`;
   return {
     id: 'pult',
     async load() {
