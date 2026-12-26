@@ -11,8 +11,8 @@ const KINDS = {
   dog:    { name: 'Робопёс', short: 'Пёс, 4 ноги', job: 'бегает рысью и даёт лапу', tools: ['tail', 'bags', 'tray'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'как такса', 'в самый раз', 'шаг шире'), trick: 'дать лапу', make: makeDog },
   biped:  { name: 'Шагоход', short: 'Две ноги', job: 'ходит на двух ногах и танцует', tools: ['arms', 'tray'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'устойчивее', 'в самый раз', 'выше и быстрее'), trick: 'танец', make: makeBiped },
   snake:  { name: 'Змея', short: 'Змея', job: 'ползёт волной и пролезает в узкие места', tools: ['lamp', 'flag'], tab: 'Длина', sizes: SZ('Короткая', 'Средняя', 'Длинная', '6 звеньев', '7 звеньев', '9 звеньев'), trick: 'свернуться', make: makeSnake },
-  moon:   { name: 'Луноход', short: '6 колёс', job: 'едет по неровному месту на шести колёсах', tools: ['panel', 'tray', 'pot'], tab: 'Колёса', sizes: SZ('Маленькие', 'Обычные', 'Большие', 'сильнее', 'готовые', 'быстрее'), trick: 'осмотреться', make: makeMoon },
-  duo:    { name: 'Тележка', short: '2 колеса', job: 'самая простая и дешёвая, хороша для начала', tools: ['tray', 'brush', 'push', 'pot'], tab: 'Колёса', sizes: WHEELS },
+  moon:   { name: 'Луноход', short: '6 колёс', job: 'едет по неровному месту на шести колёсах', tools: ['panel', 'cam', 'balls', 'tray', 'pot'], tab: 'Колёса', sizes: SZ('Маленькие', 'Обычные', 'Большие', 'сильнее', 'готовые', 'быстрее'), trick: 'осмотреться', make: makeMoon },
+  duo:    { name: 'Тележка', short: '2 колеса', job: 'самая простая и дешёвая, хороша для начала', tools: ['tray', 'brush', 'push', 'pot', 'cam', 'balls'], tab: 'Колёса', sizes: WHEELS },
 };
 // исправляет сочетания, которых нет в каталоге
 function fixCfg(c) {
@@ -82,6 +82,27 @@ function eyes(K, x, z, w = 50) { // лобовая панель с датчик�
   K.add('sensor', 'Датчик расстояния HC-SR04', '45 × 20 × 15 мм', 'buy', 9 + f.m, [x, 0, z], [60, 0, 20], at(grp(across(f.g, PLY()), at(sensorObj(), 1, 0, 0)), x, 0, z), 'Измеряет расстояние до препятствия по звуку. Выглядит как глаза', ['Глаза', 'Вставь датчик в круглые отверстия панели и закрепи её спереди.', 'лобовая панель, датчик HC-SR04, 2 винта']);
 }
 function wiring(K, lines) { const g = new THREE.Group(), c = ['#e2402c', '#f5b700', '#0f9a93', '#7a4fc9', '#f07d1a', '#23211f']; lines.forEach((l, i) => g.add(wire(l, c[i % 6]))); K.add('wires', 'Провода', lines.length + ' шт.', 'buy', 15, [0, 0, 60], [0, 0, 0], g, 'На концах разъёмы, паять не нужно', ['Провода', 'Соедини моторы и датчик с платами по цветам. Точная схема появится, когда выберем платы.', 'провода с разъёмами', 'Перед включением сверьте красный и чёрный провода.']); }
+/* Насадки с одним сервомотором: камера и пусковая для мягких шариков. Стойку печатает принтер, остальное покупное.
+   Шарик из помпона, около грамма, его толкает резинка: дальше метра не летит и не ранит. */
+const twoHoles = () => [circle(1.7, 18, 0, 20), circle(1.7, -18, 0, 20)];
+const GADGET = {
+  cam: { size: '50 × 36 × 62 мм', stand: () => ({ base: rrect(50, 36, 6), holes: twoHoles(), t: 3, boss: rrect(26, 24, 4), inner: rrect(23, 13, 1), h: 30 }), note: 'Картинка идёт по Wi-Fi только на телефон рядом. Робот её не хранит',
+    step: ['Камера', 'Прикрути стойку к верхней плите, вставь сервомотор и надень на него камеру.', 'стойка, сервомотор, плата с камерой, 2 винта M3 × 10', 'Снимать людей можно, только если они согласны.'] },
+  balls: { size: '66 × 36 × 58 мм', stand: () => ({ base: rrect(50, 36, 6), holes: twoHoles(), t: 3, boss: rrect(26, 26, 4), inner: rrect(20, 20, 2), h: 32 }), note: 'Пускает шарик из помпона, его толкает резинка. Только мягкие: твёрдое сюда класть нельзя',
+    step: ['Мягкие шарики', 'Прикрути стойку к верхней плите, закрепи трубку, натяни резинку и положи шарик.', 'стойка, трубка, сервомотор, резинка, 6 мягких шариков, 2 винта M3 × 10', 'Клади только мягкие шарики из набора и не целься в лицо.'] },
+};
+function gadget(tool, o) {
+  const servo = [['Сервомотор SG90, 1 шт.', COST.sg90, 'ad']], hot = mat('#c9622a', 0.6), dark = mat('#23262a', 0.5);
+  if (tool === 'cam') {
+    const t = grp(boxM(16, 30, 26, dark), cyl(7, 5, STEEL(), 'x', 10, 0, 2), cyl(5, 6, mat('#10141a', 0.1, 0.3), 'x', 11, 0, 2), cyl(1.6, 2, hot, 'x', 9, 11, 9)); t.position.set(2, 0, 47); o.add(boxM(23, 12, 20, mat('#2f5f9e', 0.5), 0, 0, 22), t);
+    return { mass: 22, buy: [['Плата с камерой ESP32', COST.cam, 'ad'], ...servo], animate: s => { t.rotation.z = hump(s.trick) * Math.sin(s.trick * Math.PI * 2) * 1.5; }, eye: (x, z) => [x + 2, z + 49, t.rotation.z] };
+  }
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 58, 32, 1, true), new THREE.MeshStandardMaterial({ color: '#c9622a', roughness: 0.6, side: THREE.DoubleSide })), knob = grp(cyl(2, 26, STEEL(), 'x', -36, 0, 0), cyl(6, 5, dark, 'x', -49, 0, 0)), ball = new THREE.Mesh(new THREE.SphereGeometry(11, 20, 14), mat('#e6d7a8', 1)), g = grp(tube, knob, ball);
+  tube.rotation.z = Math.PI / 2; g.position.set(4, 0, 48); g.rotation.y = -0.14; o.add(boxM(23, 12, 20, mat('#2f5f9e', 0.5), 0, 0, 22), g);
+  const animate = s => { const p = s.trick, pull = p < 0 ? 0 : p < 0.45 ? ease(p / 0.45) : p < 0.5 ? 1 - (p - 0.45) / 0.05 : 0, f = p < 0.5 ? 0 : Math.min(1, (p - 0.5) / 0.22); knob.position.x = -14 * pull; ball.position.set(14 - 14 * pull + f * SHOT, 0, -150 * f * f); ball.visible = !(p > 0.72 && p < 0.96); }; animate({ trick: -1 });
+  return { mass: 24, buy: [...servo, ['Мягкие шарики, трубка и резинка', COST.pompom, 'est']], animate };
+}
+const SHOT = 700; // на столько миллиметров летит мягкий шарик
 function cargoGear(K, tool, l, w, z, x = 0) { // лоток или горшок на верхней плите
   const h2 = [circle(1.7, 18, 0, 20), circle(1.7, -18, 0, 20)], pot = tool === 'pot', o = new THREE.Group();
   const g = solid(pot ? { base: circle(33, 0, 0, 72), holes: h2, t: 3, boss: circle(32, 0, 0, 72), inner: circle(29.6, 0, 0, 72), h: 80 } : { base: rrect(l, w, 10), holes: h2, t: 2, boss: rrect(l - 2, w - 2, 9), inner: rrect(l - 6, w - 6, 7), h: 24 }), p = gps(K.P, 'tool', TOOLS[tool].name, 1, g);
@@ -266,16 +287,18 @@ function makeMoon(cfg) {
   wiring(K, xs.flatMap(x => [1, -1].map(s => [[56, s * 5, D.z1 + 4], [(x + 40) / 2, s * 30, D.z1 + 14], [x * 0.8, s * 40, zb - 6]])));
   let wp; if (W.printed) { wp = wheelPart(W, 6); P.push(wp); } const wo = new THREE.Group(); for (const x of xs) for (const s of [1, -1]) wo.add(at(wheelObj(W, wp && wp.g), x, s * yw, r));
   add('wheel', 'Колёса, 6 шт.', 'Ø ' + W.d + ' × ' + W.w + ' мм', W.printed ? 'print' : 'buy', W.printed ? 6 * (wp.mass + 3) : 204, [0, 0, r], [0, 0, 0], wo, 'Крутятся все шесть, поэтому робот тянет даже на песке', ['Колёса', 'Насади шесть колёс на валы до упора.', '6 колёс Ø' + W.d]);
-  let cargo, dish, pan;
+  let cargo, dish, pan, gad;
   if (cfg.tool === 'panel') { pan = new THREE.Group(); pan.add(boxM(112, 78, 3, mat('#1d2f52', 0.25, 0.4)), boxM(116, 82, 2, STEEL(), 0, 0, -1.6)); for (let i = -2; i <= 2; i++) pan.add(boxM(0.9, 78, 0.4, STEEL(), i * 18.6, 0, 1.7)); for (const y of [-19, 0, 19]) pan.add(boxM(112, 0.9, 0.4, STEEL(), 0, y, 1.7)); pan.position.set(-22, 0, D.z3 + 28);
     dish = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 12, 0, Math.PI * 2, 0, 0.95), new THREE.MeshStandardMaterial({ color: '#e4e6e5', roughness: 0.4, side: THREE.DoubleSide })); b.rotation.z = Math.PI / 2 + 0.5; b.position.set(16, 0, 8); dish.add(b, cyl(1, 16, STEEL(), 'x', 8, 0, 4), at(new THREE.Mesh(new THREE.SphereGeometry(2.6), mat('#ef8432')), 14, 0, 7)); dish.position.set(58, 0, D.z3 + 52);
     add('tool', 'Антенна и солнечная панель', '116 × 82 мм, мачта 60 мм', 'buy', 62, [-8, 0, D.z3 + 26], [0, 0, 130], grp(cyl(4, 26, PRINT(), 'z', -22, 0, D.z3 + 13), pan, cyl(2.4, 52, STEEL(), 'z', 58, 0, D.z3 + 26), dish), 'Панель учебная: показывает, сколько вокруг света. Антенна для вида', ['Антенна и панель', 'Прикрути стойку панели и мачту к верхней плите.', 'панель, стойка, мачта, 4 винта']); gps(P, 'tool', 'Стойка и тарелка', 1, solid({ base: circle(20, 0, 0, 60), t: 6 }), 0.5); }
+  else if (GADGET[cfg.tool]) { const G = GADGET[cfg.tool], g = solid(G.stand()), o = grp(new THREE.Mesh(g, PRINT())); gad = gadget(cfg.tool, o); gps(P, 'tool', 'Стойка', 1, g); cargo = { mass: 0, com: [20, 0, D.z3] };
+    add('tool', TOOLS[cfg.tool].name, G.size, 'print', P.at(-1).mass + gad.mass, [20, 0, D.z3 + 34], [0, 0, 130], at(o, 20, 0, D.z3), G.note, G.step); }
   else cargo = cargoGear(K, cfg.tool, 110, 78, D.z3);
   const kg0 = 0.06, wmax = 100 / 60 * 2 * Math.PI, half = yw;
-  const animate = s => { const w = hump(s.trick); wo.children.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / r; }); if (dish) { dish.rotation.z = w * Math.sin(s.trick * Math.PI * 2) * 2.4 + 0.15 * Math.sin(s.t * 0.8); pan.rotation.set(0.42 * w * Math.sin(s.trick * 9), -0.3 * (1 - w), 0); } };
+  const animate = s => { const w = hump(s.trick); wo.children.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / r; }); if (gad) gad.animate(s); if (dish) { dish.rotation.z = w * Math.sin(s.trick * Math.PI * 2) * 2.4 + 0.15 * Math.sin(s.t * 0.8); pan.rotation.set(0.42 * w * Math.sin(s.trick * 9), -0.3 * (1 - w), 0); } };
   const R = done(K, { cargo, plateZ: zb, xF: X, cx: -X, half, front: 90, nose: Math.max(92, X + r), tail: Math.max(84, X + r), hw: 60, halfT: yw + W.w / 2, r, vmax: 0.85 * wmax * r, pull: kg => 6 * kg0 / (r / 1000) / (kg * 9.81 * 0.224), zoom: 1.4 + (r - 32) * 0.012, mid: 22 + (r - 32) * 0.6 + (cfg.tool === 'pot' ? 26 : 0),
-    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', 45000, 'est']] : [])], animate });
-  R.W = W; return R;
+    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', 45000, 'est']] : []), ...(gad ? gad.buy : [])], animate });
+  R.W = W; if (gad?.eye) R.eye = () => gad.eye(20, D.z3); return R;
 }
 
 /* ---------- Джон ----------

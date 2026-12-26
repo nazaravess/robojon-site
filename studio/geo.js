@@ -29,7 +29,8 @@ const COST = {
   aa4: 20000,
   nimh4: 50000,
   wires: 10000,
-  ball: 10000, ring: 3000, bristle: 8000, screws: 25000, leds: 10000,
+  ball: 10000, ring: 3000, bristle: 8000, screws: 25000, leds: 10000, pompom: 10000,
+  cam: 110000,
   ply: 30100,
   cut: 2500,
   cutMin: 30000,
@@ -46,6 +47,8 @@ const TOOLS = {
   bucket: { name: 'Ковш экскаватора', job: 'зачерпывает и переносит', grab: true },
   hook:   { name: 'Крюк', job: 'поднимает груз на верёвке', grab: true },
   magnet: { name: 'Магнит', job: 'притягивает железное и переносит', grab: true },
+  cam:    { name: 'Камера', job: 'смотрит вокруг и показывает, что видит', trick: 'осмотреться' },
+  balls:  { name: 'Мягкие шарики', job: 'сбивает бумажный стаканчик мягким шариком', trick: 'пустить шарик' },
   panel:  { name: 'Антенна и панель', job: 'исследует незнакомое место' },
   shell:  { name: 'Панцирь', job: 'разведывает дорогу и машет лапой' },
   bags:   { name: 'Сумки', job: 'носит мелочи в сумках по бокам' },
@@ -159,6 +162,7 @@ function printed(cfg) {
   let tool, fill = 1;
   if (cfg.tool === 'tray') { const [l, w] = B.tray; tool = { base: rrect(l, w, 10), holes: top2, t: 2, boss: rrect(l - 2, w - 2, 9), inner: rrect(l - 6, w - 6, 7), h: 28 }; }
   if (cfg.tool === 'pot') tool = { base: circle(33, 0, 0, 72), holes: top2, t: 3, boss: circle(32, 0, 0, 72), inner: circle(29.6, 0, 0, 72), h: 80 };
+  if (GADGET[cfg.tool]) tool = GADGET[cfg.tool].stand();
   // передние насадки: x=0 это край плиты, крепление заходит под плиту на 14 мм
   const w = hw - 2, H2 = [circle(1.7, -6, 11, 20), circle(1.7, -6, -11, 20)];
   if (cfg.tool === 'brush') tool = { base: [V2(-13, -18), V2(3, -18), V2(3, -w), V2(27, -w), V2(27, w), V2(3, w), V2(3, 18), V2(-13, 18)], holes: H2, t: 3, boss: rect(5, -w + 1, 25, w - 1), inner: rect(8, -w + 4, 22, w - 4), h: 15 };
@@ -287,7 +291,7 @@ function buildRobot(cfg) {
   add('wheel', `Колёса, ${nm} шт.`, 'Ø ' + W.d + ' × ' + W.w + ' мм', W.printed ? 'print' : 'buy', W.printed ? nm * (wp.mass + 3) : 34 * nm, [four ? 0 : B.ax, 0, r], [0, 0, 0], wo, W.printed ? 'Диск печатает 3D-принтер, сверху резиновое кольцо' : 'Готовые колёса с резиновой шиной');
 
   // насадка и её груз
-  let com, cargo = { mass: 0, com: [0, 0, 0] }, gear = null;
+  let com, cargo = { mass: 0, com: [0, 0, 0] }, gear = null, gad = null;
   const front = L / 2;
   if (four) { gear = KINDS[cfg.kind].gear(cfg, z3, paint, add); P.push(...gear.P); } else {
   const tw = P[0], to = new THREE.Group(), tmesh = new THREE.Mesh(tw.g, print);
@@ -297,7 +301,8 @@ function buildRobot(cfg) {
       cargo = { mass: 50, com: [B.m, 0, z3 + 8] };
       const cs = ['#b5482f', '#3f6388', '#c79a35', '#3d7a72', '#8a8f94', '#c9622a', '#5e5a78', '#2b2d2f'], len = B.tray[0] - 16, step = (B.tray[1] - 16) / 7;
       cs.forEach((c, i) => { const y = -3.5 * step + i * step, m = mat(c, 0.5), d = i % 2 ? 1 : -1; to.add(cyl(3.6, len - 14, m, 'x', -d * 5, y, 5.8, 3.6, 6)); const tip = cyl(3.6, 11, mat('#ecc990'), 'x', d * (len / 2 - 6.5), y, 5.8, 0.6, 12); if (d > 0) tip.rotation.z = -Math.PI / 2; to.add(tip); });
-    } else {
+    } else if (GADGET[cfg.tool]) { gad = gadget(cfg.tool, to); cargo = { mass: gad.mass, com: [B.m, 0, z3 + 42] }; gad.at = [B.m, z3]; }
+    else {
       cargo = { mass: 190, com: [B.m, 0, z3 + 52] };
       flower(to);
     }
@@ -327,11 +332,11 @@ function buildRobot(cfg) {
   const vmax = 0.9 * w0 * (1 - load / stall) * r;
   const pull = nm * stall / rm / (kg * 9.81 * (0.05 + Math.sin(10 * Math.PI / 180)));
   const root = finish(parts);
-  const S = { mass, com: c, h, dF, dR, dS, aF: G * dF / h, aS: G * dS / h, aR: G * dR / h, vF: crit(dF), vR: crit(dR), vmax, pull, track, nose, cw: four ? track / 2 : 0, reach: gear ? gear.reach : 0, tricky: four, tail: four ? nose : Math.max(L / 2, r - B.ax), hw, halfT: hw + 2 + W.w, xF, ax: B.ax, cx: B.cx, r,
+  const S = { mass, com: c, h, dF, dR, dS, aF: G * dF / h, aS: G * dS / h, aR: G * dR / h, vF: crit(dF), vR: crit(dR), vmax, pull, track, nose, cw: four ? track / 2 : 0, reach: gear ? gear.reach : 0, tricky: four || !!gad, tail: four ? nose : Math.max(L / 2, r - B.ax), hw, halfT: hw + 2 + W.w, xF, ax: B.ax, cx: B.cx, r,
     tiltF: Math.atan(dF / h) * 180 / Math.PI, tiltS: Math.atan(dS / h) * 180 / Math.PI, tiltR: Math.atan(dR / h) * 180 / Math.PI, topZ: z3, plateZ: z0, front };
   // насколько робот наклонится, пока не ляжет на край плиты
   const lie = (pts) => Math.min(...pts.map(([d, z]) => Math.atan2(z, d)).filter(a => a > 0.05));
-  const zT = z3 + (cfg.tool === 'pot' ? 80 : cfg.tool === 'tray' ? 28 : 0);
+  const zT = z3 + (cfg.tool === 'pot' ? 80 : cfg.tool === 'tray' ? 28 : gad ? 58 : 0);
   S.lieF = isFront ? 0.2 : lie([[Math.max(1, front - B.ax), z0], [Math.max(1, front - B.ax), z3]]);
   S.lieS = Math.PI / 2 - 0.12; S.zT = zT;
   S.brakeTips = S.vmax / TAU > S.aF && S.vmax > S.vF;
@@ -339,8 +344,8 @@ function buildRobot(cfg) {
   const fl = [F.bottom, F.top, F.cheek, F.face, ...(gear ? gear.fl : [])];
   const buy = [['Моторы с редуктором, ' + nm + ' шт.', COST.tt * nm, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'],
     W.printed ? ['Резиновые кольца на колёса, ' + nm + ' шт.', COST.ring * nm, 'est'] : ['Колёса Ø65, ' + nm + ' шт.', COST.wheel * nm, 'ad'],
-    ...(four ? gear.buy : [['Опорный шарик', COST.ball, 'est']]), ...(cfg.tool === 'brush' ? [['Щетина для щётки', COST.bristle, 'est']] : [])];
-  return { cfg, parts, root, S, F, P, B, W, fl, buy, zoom: gear ? gear.zoom : 1, mid: gear ? gear.mid : 0, animate: gear && gear.animate, hold: gear && gear.hold };
+    ...(four ? gear.buy : [['Опорный шарик', COST.ball, 'est']]), ...(cfg.tool === 'brush' ? [['Щетина для щётки', COST.bristle, 'est']] : []), ...(gad ? gad.buy : [])];
+  return { cfg, parts, root, S, F, P, B, W, fl, buy, zoom: gear ? gear.zoom : 1, mid: gear ? gear.mid : 0, animate: gear ? gear.animate : gad && gad.animate, eye: gad && gad.eye && (() => gad.eye(...gad.at)), hold: gear && gear.hold };
 }
 const TAU = 0.12, SLOW = 0.55;   // за сколько секунд мотор тормозит; доля скорости в режиме «медленно»
 

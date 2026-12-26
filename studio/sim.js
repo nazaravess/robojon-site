@@ -19,9 +19,11 @@ const EXAMPLES = {
   square: ['Квадрат', () => [op('speed', 0), op('rep', 4), op('fwd', 30), op('turn', 90, 1), op('end')]],
   roam: ['Объезжать стены', () => [op('speed', 0), op('rep', FOREVER), op('wall', 30), op('turn', 90, 1), op('end'), op('fwd', 10), op('end')]],
   carry: ['Перенести кубик', () => [op('speed', 0), op('fwd', 30), op('grab', 1), op('fwd', 80), op('turn', 90, 1), op('fwd', 90), op('grab', 0)]],
+  shot: ['Сбить стаканчик', () => [op('speed', 0), op('fwd', 40), op('trick')]],
   show: ['Представление', () => [op('trick'), op('fwd', 20), op('turn', 180, 1), op('fwd', 20), op('trick')]],
 };
-const canGrab = c => !!TOOLS[c.tool].grab, blockFits = (t, c) => t === 'grab' ? canGrab(c) : t === 'trick' ? c.kind !== 'duo' : true;
+const trickOf = c => TOOLS[c.tool].trick || KINDS[c.kind].trick;
+const canGrab = c => !!TOOLS[c.tool].grab, blockFits = (t, c) => t === 'grab' ? canGrab(c) : t === 'trick' ? !!trickOf(c) : true;
 function matchEnds(prog) { const m = {}, st = []; prog.forEach((b, i) => { if (OPS[b.t]?.open) st.push(i); else if (b.t === 'end') { const o = st.pop(); m[o] = i; m[i] = o; } }); return m; }
 
 class Sim {
@@ -29,6 +31,7 @@ class Sim {
     Object.assign(this, { S, tool, x: START.x, y: START.y, a: 0, v: 0, w: 0, fast: true, prog: null, pc: 0, cmd: null, stack: [], man: null, fall: null, done: false, bump: 0, dist: 0, time: 0, log: null, spin: [0, 0], loads: [], gait: 0, amp: 0, gl: 1, gr: 1, act: null, held: null, warp: S.vmax < 200 ? 3 : 1 });
     this.grabber = !!TOOLS[tool].grab;
     if (this.grabber) this.loads = [{ x: START.x + 300 + S.reach, y: START.y }];
+    if (tool === 'balls') this.loads = [{ x: START.x + 900, y: START.y }];
     if (tool === 'push') this.loads = [[-150, -560], [520, -130]].map(([x, y]) => ({ x, y }));
     if (tool === 'brush') { for (let i = 0; i < 9; i++) this.loads.push({ x: -380 + i * 98, y: -560 + (i * 37 % 60 - 30) }); for (let i = 0; i < 7; i++) this.loads.push({ x: 540 + (i * 53 % 60 - 30), y: -380 + i * 120 }); for (let i = 0; i < 4; i++) this.loads.push({ x: 330 - i * 130, y: 330 + (i * 41 % 60) }); this.total = this.loads.length; }
   }
@@ -38,6 +41,7 @@ class Sim {
   start(t, v) { if (this.act || this.fall) return; this.act = { t, v, p: 0, dur: t === 'grab' ? 2 : 3.4 }; }
   stepAct(dt) { const A = this.act; if (!A) return; const was = A.p; A.p += dt / A.dur / this.warp;
     if (A.t === 'grab' && was < 0.5 && A.p >= 0.5) { const c = Math.cos(this.a), s = Math.sin(this.a), x = this.x + c * this.S.reach, y = this.y + s * this.S.reach; if (!A.v) this.held = null; else { const o = this.loads.find(o => Math.hypot(o.x - x, o.y - y) < 48); if (o) this.held = o; else this.missed = (this.missed || 0) + 1; } }
+    if (A.t === 'trick' && this.tool === 'balls' && was < 0.65 && A.p >= 0.65) { const c = Math.cos(this.a), s = Math.sin(this.a), o = this.loads.find(o => { const u = (o.x - this.x) * c + (o.y - this.y) * s, v = -(o.x - this.x) * s + (o.y - this.y) * c; return !o.hit && u > 0 && u < SHOT && Math.abs(v) < 45; }); if (o) { o.hit = this.a; this.done = true; } else this.short = (this.short || 0) + 1; }
     if (A.p >= 1) this.act = null; }
   get low() { const A = this.act; return A && A.t === 'grab' ? Math.max(0, Math.min(1, 1.25 - Math.abs(A.p - 0.5) * 2.5)) : 0; }
   get grip() { const A = this.act; return A && A.t === 'grab' ? A.v ? Math.max(0, Math.min(1, (A.p - 0.42) * 10)) : 1 - Math.max(0, Math.min(1, (A.p - 0.42) * 10)) : this.held ? 1 : 0.6; }
@@ -128,6 +132,7 @@ class Sim {
   }
   check() {
     if (this.done) return; const inG = (x, y) => Math.hypot(x - GOAL.x, y - GOAL.y) < GOAL.r;
+    if (this.tool === 'balls') return;
     if (this.tool === 'brush') this.done = this.loads.length <= this.total * 0.1;
     else if (this.tool === 'push' || this.grabber) this.done = !this.held && !this.act && this.loads.every(o => inG(o.x, o.y));
     else this.done = inG(this.x, this.y) && Math.abs(this.v) < 6 && !this.cmd;

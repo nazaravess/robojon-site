@@ -4,15 +4,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <meta name="description" content="Студия Robojon: придумай робота, собери его в 3D и проверь на ходу.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='1' y='8' width='32' height='18' rx='4' fill='%23c9a273'/%3E%3Ccircle cx='10.5' cy='17' r='6' fill='%231d1f21'/%3E%3Ccircle cx='23.5' cy='17' r='6' fill='%231d1f21'/%3E%3Ccircle cx='10.5' cy='17' r='3' fill='%23ef8432'/%3E%3Ccircle cx='23.5' cy='17' r='3' fill='%23ef8432'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="../lib/fonts/golos.css?12261751">
-<link rel="stylesheet" href="style.css?12261751">
+<link rel="stylesheet" href="../lib/fonts/golos.css?12261800">
+<link rel="stylesheet" href="style.css?12261800">
 </head><body>
 <header><a href="#home" aria-label="Мои роботы"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><b id="brand"></b></a><span id="crumb"></span><button id="askb" data-a="ask" hidden>Наставник</button></header>
 <main id="app" data-view="idea">
   <section id="stage" aria-label="Робот в 3D">
     <canvas id="gl"></canvas>
     <p id="wait">Загружаю 3D…</p>
-    <div id="tag" hidden></div><div id="hud" hidden></div>
+    <div id="tag" hidden></div><div id="hud" hidden></div><div id="eye" hidden><span>Глаз робота</span></div>
     <div id="msg" role="status" hidden></div>
     <div id="side"></div><div id="tools"></div>
   </section>
@@ -20,6 +20,6 @@
 </main>
 <nav id="nav" aria-label="Шаги проекта"></nav>
 <script>/* вне claude.ai файлы скачивает сам браузер */window.claude={use:n=>n==='downloads'?Promise.resolve({save({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);}}):Promise.reject(Error('нет'))};</script>
-<script src="../lib/three.min.js?12261751"></script>
-<script src="uz.js?12261751"></script><script src="name.js?12261751"></script><script src="geo.js?12261751"></script><script src="kinds.js?12261751"></script><script src="sim.js?12261751"></script><script src="idea.js?12261751"></script><script src="../lib/supabase.js?12261751"></script><script src="../lib/net.js?12261751"></script><script src="cloud.js?12261751"></script><script src="app.js?12261751"></script>
+<script src="../lib/three.min.js?12261800"></script>
+<script src="uz.js?12261800"></script><script src="name.js?12261800"></script><script src="geo.js?12261800"></script><script src="kinds.js?12261800"></script><script src="sim.js?12261800"></script><script src="idea.js?12261800"></script><script src="../lib/supabase.js?12261800"></script><script src="../lib/net.js?12261800"></script><script src="cloud.js?12261800"></script><script src="app.js?12261800"></script>
 </body></html>

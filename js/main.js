@@ -60,7 +60,7 @@ const SHOTS = [ // по одному кадру на каждый экран и�
 const TALL = { pot: [0.28, 34], arms: [0.4, 60] }; // высоким роботам камера отходит дальше и смотрит выше
 let libs;
 const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
-const loadLibs = () => libs ||= load('lib/three.min.js').then(() => load('js/geo.js?12261751')).then(() => load('js/scene.js?12261751'));
+const loadLibs = () => libs ||= load('lib/three.min.js').then(() => load('js/geo.js?12261800')).then(() => load('js/scene.js?12261800'));
 async function startStage() {
   try { await loadLibs(); await document.fonts?.ready; } catch { return; } // без 3D остаётся картинка
   const canvas = document.getElementById('gl'); if (!canvas || view !== 'home' || stage3d) return;
