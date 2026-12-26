@@ -1,6 +1,6 @@
 // Виды роботов. У каждого свой каркас, но детали те же: плиты под лазер, печать, покупные моторы и платы.
 // size (в настройках это wheels: s, m, l) у каждого вида значит своё: колёса, ноги, стрела или длина тела.
-const SERVO = { mass: 11, torque: 0.176, price: 20000 }; // SG90: момент 1,8 кг·см при 4,8 В, цена это оценка
+const SERVO = { mass: 11, torque: 0.176, price: COST.sg90 }; // SG90: момент 1,8 кг·см при 4,8 В
 const RUB = () => mat('#23211f', 0.95), DARK = () => mat('#3b4045', 0.7), PLY = () => mat('#c9a273', 0.8), PRINT = () => mat('#6d747b', 0.55), STEEL = () => mat('#b9bdc2', 0.3, 0.8);
 const SZ = (a, b, c, na, nb, nc) => ({ s: { name: a, note: na }, m: { name: b, note: nb }, l: { name: c, note: nc } });
 const KINDS = {
@@ -61,7 +61,7 @@ function done(K, o) { // вес, центр тяжести, устойчивос
   S.pull = o.pull(mass / 1000); S.brakeTips = S.vmax / TAU > S.aF && S.vmax > S.vF; S.slowTips = S.vmax * SLOW / TAU > S.aF && S.vmax * SLOW > S.vF;
   const root = finish(K.parts); return { cfg: K.cfg, parts: K.parts, root, S, F: {}, P: K.P, B: { L: o.nose * 2, W: o.hw * 2 }, W: WHEELS[K.cfg.wheels], fl: K.fl, buy: o.buy, nimh: o.servo, zoom: o.zoom || 1, mid: o.mid || 0, animate: s => o.animate(s, root) };
 }
-const servoBuy = n => [['Сервомоторы SG90, ' + n + ' шт.', SERVO.price * n, 'est'], ['Плата управления сервомоторами PCA9685', 45000, 'est']];
+const servoBuy = n => [['Сервомоторы SG90, ' + n + ' шт.', SERVO.price * n, 'ad'], ['Плата управления сервомоторами PCA9685', COST.pca9685, 'ad']];
 const legPull = (kg, legs, lever) => SERVO.torque / (kg * 9.81 / legs * lever / 1000);
 
 /* плиты с электроникой между ними: паук, пёс, луноход */
@@ -112,7 +112,7 @@ function armGear(cfg, z3, paint, add) {
   let hold = [reach, tipZ];
   const animate = s => { const [u, z] = set(s.low, s.trick); hold = [u, z - (wristZ - tipZ)]; if (bucket) { fing[0].rotation.y = -0.9 * (1 - s.grip) * s.low; } else fing.forEach((q, i) => { q.rotation.x = (i ? -1 : 1) * 0.42 * (1 - s.grip); }); };
   animate({ low: 0, grip: 0.6, trick: -1 });
-  return { P, fl, reach, animate, hold: () => hold, zoom: 1.3 + (z3 - 81) * 0.012, mid: 38 + (z3 - 81), buy: [['Сервомоторы SG90, 3 шт.', 3 * SERVO.price, 'est']] };
+  return { P, fl, reach, animate, hold: () => hold, zoom: 1.3 + (z3 - 81) * 0.012, mid: 38 + (z3 - 81), buy: [['Сервомоторы SG90, 3 шт.', 3 * SERVO.price, 'ad']] };
 }
 
 /* ---------- кран ---------- */
@@ -139,7 +139,7 @@ function craneGear(cfg, z3, paint, add) {
   const top = zT + 14, down = 26 + (cfg.tool === 'magnet' ? 13 : 20) - z3, up = zT - 34; let hold = [reach, 13, 0];
   const animate = s => { const e = ease(s.low), z = up + (down - up) * e, a = hump(s.trick) * Math.sin(s.trick * Math.PI * 2) * 1.5; tw.rotation.z = a; hk.position.set(len - 8, 0, z); rope.position.set(len - 8, 0, (z + top) / 2); rope.scale.y = Math.max(1, top - z); drum.rotation.y = z * 0.12; hold = [x0 + (len - 8) * Math.cos(a), z3 + z - (cfg.tool === 'magnet' ? 26 : 33), (len - 8) * Math.sin(a)]; };
   animate({ low: 0, trick: -1 });
-  return { P, fl, reach, animate, hold: () => hold, zoom: 1.6, mid: 76, buy: [['Сервомоторы SG90, 2 шт.', 2 * SERVO.price, 'est'], [TOOLS[cfg.tool].name + ', верёвка, ролик, гайки', cfg.tool === 'magnet' ? 40000 : 12000, 'est']] };
+  return { P, fl, reach, animate, hold: () => hold, zoom: 1.6, mid: 76, buy: [['Сервомоторы SG90, 2 шт.', 2 * SERVO.price, 'ad'], [TOOLS[cfg.tool].name + ', верёвка, ролик, гайки', cfg.tool === 'magnet' ? 40000 : 12000, 'est']] };
 }
 
 /* ---------- паук ---------- */
@@ -274,7 +274,7 @@ function makeMoon(cfg) {
   const kg0 = 0.06, wmax = 100 / 60 * 2 * Math.PI, half = yw;
   const animate = s => { const w = hump(s.trick); wo.children.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / r; }); if (dish) { dish.rotation.z = w * Math.sin(s.trick * Math.PI * 2) * 2.4 + 0.15 * Math.sin(s.t * 0.8); pan.rotation.set(0.42 * w * Math.sin(s.trick * 9), -0.3 * (1 - w), 0); } };
   const R = done(K, { cargo, plateZ: zb, xF: X, cx: -X, half, front: 90, nose: Math.max(92, X + r), tail: Math.max(84, X + r), hw: 60, halfT: yw + W.w / 2, r, vmax: 0.85 * wmax * r, pull: kg => 6 * kg0 / (r / 1000) / (kg * 9.81 * 0.224), zoom: 1.4 + (r - 32) * 0.012, mid: 22 + (r - 32) * 0.6 + (cfg.tool === 'pot' ? 26 : 0),
-    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * 25000, 'est'], ['Плата моторов TB6612', 20000, 'ad', 'electron.uz'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 18000, 'est'] : ['Колёса Ø65, 6 шт.', 30000, 'ad', 'electron.uz, 5 000 за штуку'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', 45000, 'est']] : [])], animate });
+    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', 45000, 'est']] : [])], animate });
   R.W = W; return R;
 }
 
@@ -340,6 +340,6 @@ function makeJon(cfg) {
   };
   const wmax = 100 / 60 * 2 * Math.PI;
   const R = done(K, { servo: true, plateZ: zb, xF: X, cx: -X, half: yw, front: 90, nose: X + r, tail: X + r, hw: 60, halfT: yw + W.w / 2, r, vmax: 0.85 * wmax * r, pull: kg => 6 * 0.06 / (r / 1000) / (kg * 9.81 * 0.224), zoom: 1.7, mid: 70,
-    buy: [['Моторы N20 с редуктором, 6 шт.', 150000, 'est'], ['Плата моторов TB6612', 20000, 'ad', 'electron.uz'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 18000, 'est'] : ['Колёса Ø65, 6 шт.', 30000, 'ad', 'electron.uz, 5 000 за штуку'], ...servoBuy(6), ['Экран на грудь 0,96 дюйма', 35000, 'est'], ['Светодиоды и антенна', 10000, 'est']], animate });
+    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...servoBuy(6), ['Экран на грудь 0,96 дюйма', COST.oled, 'ad'], ['Светодиоды и антенна', COST.leds, 'est']], animate });
   R.W = W; return R;
 }

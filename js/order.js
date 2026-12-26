@@ -11,7 +11,7 @@ const STEPS = [
   ['Робот собран и поехал', 'Robot yig‘ildi va yurdi', 'Ребёнок', 'Bola', 'child'],
 ];
 const NAMES = { courier: 'Курьер для карандашей', sweeper: 'Подметальщик стола', mover: 'Толкач для кубиков', gardener: 'Садовник к свету', mini: 'Мини-курьер' };
-const fresh = () => ({ v: 1,
+const fresh = () => ({ v: 2,
   orders: [
     { no: 1042, r: 'courier', nick: 'kometa', mine: 1, step: 4, idea: 'Возит мне карандаши и ручки по столу, стол тесный', jobs: [] },
     { no: 1039, r: 'sweeper', nick: 'kometa', mine: 1, step: 5, idea: 'Подметает крошки и стружку от карандашей', jobs: [{ k: 'l', st: 'done' }, { k: 'p', st: 'new' }] },
@@ -25,16 +25,17 @@ const fresh = () => ({ v: 1,
   ],
   apps: [{ id: 1, kind: 'shop', name: 'Мастерская М-04', what: '3D-печать', st: 'probe' }],
   supply: DATA.courier.lines.filter(l => l[0] === 'buy').map(([, n, s]) => ({ n: n.replace(/, \d+ шт\./, ''), s, left: null, st: 'ask' })),
-  prices: { l: 2500, p: 1000 }, on: { l: true, p: true },
+  prices: { l: 2500, p: 1400 }, on: { l: true, p: true },
   kid: { save: true, gallery: false, code: true }, tasks: [{ name: 'Робот, который помогает дома', till: 6 }], log: [],
 });
-let S = mem.get('state', null); if (!S || S.v !== 1) S = fresh();
+let S = mem.get('state', null); if (!S || S.v !== 2) S = fresh();
 { const o = S.orders.find(o => o.no === 1046), n = fresh().orders.find(o => o.no === 1046); if (o) { o.idea = n.idea; o.warn = n.warn; } } // старый пример заменён после уточнения правила
 const save = () => mem.set('state', S);
 const order = no => S.orders.find(o => o.no === +no);
 const note = (who, what) => { S.log.unshift({ who, what, at: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) }); S.log.length = Math.min(S.log.length, 40); };
 const price = o => { const d = DATA[o.r]; return d.price - (o.card ? d.price - d.card : 0) - (o.pickup ? d.price - d.pickup : 0); };
-const jobPay = (o, k) => { const d = DATA[o.r]; return Math.round((k === 'l' ? d.meters * S.prices.l : d.grams * S.prices.p) / 100) * 100; };
+const JOB_MIN = 30000; // мелкое задание дешевле не берут
+const jobPay = (o, k) => { const d = DATA[o.r]; return Math.max(JOB_MIN, Math.round((k === 'l' ? d.meters * S.prices.l : d.grams * S.prices.p) / 100) * 100); };
 const R = o => 'R-' + o.no;
 
 // Действия участников. Каждое меняет заказ, пишет строку в журнал и говорит, у кого он теперь.
