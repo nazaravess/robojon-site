@@ -6,11 +6,11 @@ MODS.push((() => {
   const ST = () => ({ offer: t('Новое', 'Yangi'), work: t('В работе', 'Ishda'), ready: t('Готово, везёте нам', 'Tayyor, bizga olib kelasiz'), in: t('Принято', 'Qabul qilindi'), redo: t('Переделать', 'Qayta qilish'), cancel: t('Снято', 'Bekor qilindi') });
   const b = (a, id, n, c = 'go') => `<button class="${c}" data-job="${a}" data-id="${id}">${n}</button>`, open = j => !['in', 'cancel'].includes(j.st);
   function job(j) {
-    const files = BOT.ready() ? BOT.files(j.d, j.order_no, j.kind) : [];
+    const files = BOT.ready(j.geom) ? BOT.files(j.d, j.order_no, j.kind, j.geom) : [];
     return `<article class="box jobx"><h2>${KIND()[j.kind]}, ${j.kind === 'laser' ? dec(j.qty) + ' ' + t('м реза, фанера 3 мм', 'm kesish, 3 mm fanera') : num(j.qty) + ' ' + t('г пластика', 'g plastik')}</h2><p class="dim">${t('Задание', 'Topshiriq')} ${j.id}, ${t('заказ', 'buyurtma')} ${j.order_no}. ${ST()[j.st]}${open(j) && j.due ? `, ${t('срок до', 'muddat')} ${date(j.due)}` : ''}</p>
       ${j.stopped && open(j) ? `<p class="stopline">${t('Заказ остановлен. Ничего не делайте, координатор свяжется с вами.', 'Buyurtma to‘xtatildi. Hech narsa qilmang, koordinator siz bilan bog‘lanadi.')}</p>` : ''}
       ${j.note ? `<p class="${j.st === 'redo' ? 'stopline' : ''}">${t('Замечание склада', 'Ombor izohi')}: ${esc(j.note)}</p>` : ''}<p class="big">${sum(j.pay)}</p>${j.paid_at ? `<p>${t('Выплачено', 'To‘landi')} ${date(j.paid_at)}</p>` : ''}
-      ${openF === j.id ? `${j.kind === 'laser' && BOT.ready() ? `<div class="draw">${BOT.sheet(j.d)}</div>` : ''}<ul class="files">${files.map((f, i) => `<li><button class="ghost" data-jfile="${i}" data-id="${j.id}">${esc(f.title)}</button></li>`).join('')}</ul><p class="dim">${j.kind === 'laser' ? t('Размеры в миллиметрах, масштаб 1:1. Пазы 3,1 мм под фанеру 3 мм: сначала прорежьте один паз и примерьте.', 'O‘lchamlar millimetrda, 1:1. Pazlar 3 mm fanera uchun 3,1 mm: avval bitta pazni kesib, sinab ko‘ring.') : t('Размеры в миллиметрах. PLA, слой 0,2 мм.', 'O‘lchamlar millimetrda. PLA, qatlam 0,2 mm.')}</p>` : ''}
+      ${openF === j.id ? `${!files.length ? `<p class="stopline">${t('Чертежи не открылись. Обновите страницу или напишите координатору.', 'Chizmalar ochilmadi. Sahifani yangilang yoki koordinatorga yozing.')}</p>` : j.kind === 'laser' ? `<div class="draw">${BOT.sheet(j.d, j.geom)}</div>` : ''}<ul class="files">${files.map((f, i) => `<li><button class="ghost" data-jfile="${i}" data-id="${j.id}">${esc(f.title)}</button></li>`).join('')}</ul><p class="dim">${j.kind === 'laser' ? t('Размеры в миллиметрах, масштаб 1:1. Пазы 3,1 мм под фанеру 3 мм: сначала прорежьте один паз и примерьте.', 'O‘lchamlar millimetrda, 1:1. Pazlar 3 mm fanera uchun 3,1 mm: avval bitta pazni kesib, sinab ko‘ring.') : t('Размеры в миллиметрах. PLA, слой 0,2 мм.', 'O‘lchamlar millimetrda. PLA, qatlam 0,2 mm.')}</p>` : ''}
       <div class="acts">${j.stopped ? '' : j.st === 'offer' ? b('take', j.id, t('Беру', 'Olaman')) + b('refuse', j.id, t('Не могу', 'Ololmayman'), 'link') : j.st === 'work' || j.st === 'redo' ? b('ready', j.id, t('Готово', 'Tayyor')) : ''}${open(j) ? `<button class="ghost" data-jopen="${openF === j.id ? 0 : j.id}">${openF === j.id ? t('Свернуть', 'Yig‘ish') : t('Чертежи и файлы', 'Chizma va fayllar')}</button>` : ''}</div></article>`;
   }
   const addr = a => a ? `<p class="dim">${t('Везите на склад', 'Omborga olib keling')}: ${esc(a)}</p>` : '';
@@ -34,7 +34,7 @@ MODS.push((() => {
   }
   return {
     id: 'work',
-    async load() { const shop = D.work.shops.length; if (shop) await script(FILES.bot).then(() => BOT.load()).catch(() => {}); [J, S, E] = await Promise.all([shop ? net.rpc('shop_jobs') : J, D.work.suppliers.length ? net.rpc('supplier_desk') : null, D.work.teacher ? net.rpc('teacher_desk') : null]); },
+    async load() { const shop = D.work.shops.length; if (shop) await script(FILES.bot).then(() => BOT.load()).catch(() => {}); [J, S, E] = await Promise.all([shop ? net.rpc('shop_jobs') : J, D.work.suppliers.length ? net.rpc('supplier_desk') : null, D.work.teacher ? net.rpc('teacher_desk') : null]); if (shop) await BOT.want?.(J.jobs.filter(open).map(j => j.geom)).catch(() => {}); },
     need: () => ({ jobs: J.jobs.filter(j => j.st === 'offer' || j.st === 'redo').length, pickup: S ? pick1().length : 0, groups: E ? E.reduce((s, g) => s + g.tasks.reduce((s, x) => s + x.answers.filter(a => a.st === 'sent').length, 0), 0) : 0 }),
     views: () => ({ ...(E ? { groups: ['cap', t('Группы', 'Guruhlar'), school] } : {}), ...(D.work.shops.length ? { jobs: ['tool', t('Задания', 'Topshiriqlar'), jobs], rates: ['coin', t('Расценки', 'Narxlar'), rates] } : {}), ...(S ? { pickup: ['box', t('Собрать', 'Yig‘ish'), pickup], goods: ['list', t('Цены', 'Narxlar'), goods] } : {}) }),
     click(d) {
@@ -48,7 +48,7 @@ MODS.push((() => {
       if (d.okay) act('check_answer', { p_task: +d.okay, p_kid: d.kid, p_st: 'ok', p_note: '' }, t('Зачтено.', 'Qabul qilindi.'));
       if (d.wtab) { tab = d.wtab; draw(); }
       if (d.jopen) { openF = +d.jopen; draw(); }
-      if (d.jfile) { const j = J.jobs.find(j => j.id === +d.id); BOT.files(j.d, j.order_no, j.kind)[+d.jfile].save(); }
+      if (d.jfile) { const j = J.jobs.find(j => j.id === +d.id); BOT.files(j.d, j.order_no, j.kind, j.geom)[+d.jfile].save(); }
       if (d.job) run(() => net.rpc('shop_act', { p_id: +d.id, p_act: d.job }), { take: t('Задание ваше.', 'Topshiriq sizniki.'), refuse: t('Хорошо, отдадим другой мастерской.', 'Mayli, boshqa ustaxonaga beramiz.'), ready: t('Отлично, ждём детали.', 'Zo‘r, detallarni kutamiz.') }[d.job]);
       if (d.sready) run(() => net.rpc('supplier_ready', { p_ids: d.sready.split(',').map(Number) }), t('Ждём детали.', 'Detallarni kutamiz.'));
     },
