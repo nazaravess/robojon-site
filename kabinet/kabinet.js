@@ -76,7 +76,7 @@ const V = {
   data: ['lock', 'Данные', () => `<h1>${L('Данные и согласие')}</h1><div class="g2"><form class="box" id="f-me2"><h2>${L('О вас')}</h2>${field('me-name', L('Как к вам обращаться'), 'maxlength="80"', D.me.name)}${field('me-phone', L('Телефон для доставки, если хотите'), 'type="tel" maxlength="30"', D.me.phone)}<button class="go">${L('Сохранить')}</button></form>
     <section class="box"><h2>${L('Согласие')}</h2><p>${L('Дано {0}.', date(D.me.consent_at))} <a href="../privacy/">${L('Что мы храним и зачем')}</a></p>${pane === 'bye' ? `<p class="stopline">${L('Удалим кабинет, детей, роботов и неоплаченные заказы. Вернуть будет нельзя. От оплаченных заказов останутся только номер, модель и сумма, без имён и адреса.')}</p><div class="acts"><button class="ghost" data-do="bye">${L('Удалить всё')}</button><button class="link" data-pane="">${L('Не удалять')}</button></div>` : `<button class="ghost" data-pane="bye">${L('Забрать согласие и удалить данные')}</button>`}</section>${tgBox()}<section class="box"><h2>${L('Язык')}</h2>${langs()}</section></div>`],
 };
-const FILES = { pult: 'pult.js?12261813', owner: 'owner.js?12261813', work: 'work.js?12261813', bot: 'bot.js?12261813' }, got = {};
+const FILES = { pult: 'pult.js?12261820', owner: 'owner.js?12261820', work: 'work.js?12261820', bot: 'bot.js?12261820' }, got = {};
 const script = src => got[src] ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => { delete got[src]; e.remove(); no(Error('network')); }; document.head.append(e); });
 // уведомления в Telegram: кнопка появляется, только когда бот включён на сервере
 let bot, tgOn = false;

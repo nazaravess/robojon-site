@@ -1030,41 +1030,49 @@ const UZ_TEXT = `
 Аккумуляторы размера AA, всего # В. = AA o‘lchamli akkumulyatorlar, jami # V.
 Обычные батарейки AA, всего # В. = Oddiy AA batareyalar, jami # V.
 `;
-const UZ_DICT = {}; UZ_TEXT.trim().split('\n').forEach(l => { const i = l.indexOf(' = '); UZ_DICT[l.slice(0, i)] = l.slice(i + 3); });
-const uzOne = s => { // целая фраза; числа берём из русской по порядку
-  const nums = [], k = s.replace(/\d+(?:[  \u202f]\d{3})*(?:,\d+)?/g, n => (nums.push(n), '#')), flip = x => (x[0] === x[0].toLowerCase() ? x[0].toUpperCase() : x[0].toLowerCase()) + x.slice(1);
-  let v = Object.hasOwn(UZ_DICT, k) ? UZ_DICT[k] : null; if (v == null && k && Object.hasOwn(UZ_DICT, flip(k))) v = flip(UZ_DICT[flip(k)]);
-  return v == null ? null : v.replace(/#/g, () => nums.shift() ?? ''); };
-const uzAll = (a, sep) => a && a.every(x => x != null) ? a.join(sep) : null;
-function uzPhrase(s) { // составные фразы собираем из переведённых частей; не вышло целиком, оставляем русскую
-  let v = uzOne(s), m; if (v != null || !/[а-яё]/i.test(s)) return v ?? s;
-  const P = x => { const y = uzPhrase(x); return /[а-яё]/i.test(y) ? null : y; };
-  if (m = /^Шаг (\d+) из (\d+)([.:]) (.+)$/.exec(s)) v = uzAll([`${m[2]} qadamdan ${m[1]}-si${m[3]}`, P(m[4])], ' ');
-  else if (m = /^Понадобится: (.+)$/.exec(s)) v = uzAll(['Kerak bo‘ladi:', uzAll(m[1].split(/, (?!\d{3}\b)/).map(P), ', ')], ' ');
-  else if (m = /^Робот (?=[А-ЯЁ])(.+)$/.exec(s)) v = uzAll(['Robot', P(m[1])], ' ');
-  else if (m = /^(.+?) для 3D-печати(?:, (\d+) шт\.)?$/.exec(s)) v = uzAll([P(m[1]), '3D chop etish uchun' + (m[2] ? `, ${m[2]} dona` : '')], ', ');
-  else if (m = /^Сдать до (\d+) (\S+)$/.exec(s)) v = `${m[1]}-${{ января: 'yanvar', февраля: 'fevral', марта: 'mart', апреля: 'aprel', мая: 'may', июня: 'iyun', июля: 'iyul', августа: 'avgust', сентября: 'sentabr', октября: 'oktabr', ноября: 'noyabr', декабря: 'dekabr' }[m[2]] || m[2]}gacha topshirish`;
-  else if (m = /^(Ты вошёл как|Задания:|Учитель:|Файл отдан на сохранение:|Удалить робота|Заказ) (.+)$/.exec(s)) v = { 'Ты вошёл как': 'Sen kirding:', 'Задания:': 'Topshiriqlar:', 'Учитель:': 'O‘qituvchi:', 'Файл отдан на сохранение:': 'Fayl saqlashga berildi:', 'Удалить робота': 'Robotni o‘chirish:', 'Заказ': 'Buyurtma' }[m[1]] + ' ' + (P(m[2]) ?? m[2]); // дальше имя или номер
-  else { const parts = s.replace(/([.!?…]) /g, '$1\n').split('\n');
-    if (parts.length > 1) v = uzAll(parts.map(P), ' ');
-    if (v == null && /[^.]\.$/.test(s)) v = uzAll([P(s.slice(0, -1))], '') ?? null, v = v && v.replace(/\.?$/, '.');
-    if (v == null && (m = /^([^:]+): (.+)$/.exec(s))) v = uzAll([uzOne(m[1] + ':') ?? (P(m[1]) == null ? null : P(m[1]) + ':'), P(m[2])], ' '); }
-  return v ?? s;
+// Общий переводчик: словарь TEXT и склейка составных фраз G своего языка. Английский лежит в en.js и загружается раньше.
+function phrasebook(TEXT, G) {
+  const DICT = {}; TEXT.trim().split('\n').forEach(l => { const i = l.indexOf(' = '); DICT[l.slice(0, i)] = l.slice(i + 3); });
+  const one = s => { // целая фраза; числа берём из русской по порядку
+    const nums = [], k = s.replace(/\d+(?:[  \u202f]\d{3})*(?:,\d+)?/g, n => (nums.push(G.num(n)), '#')), flip = x => (x[0] === x[0].toLowerCase() ? x[0].toUpperCase() : x[0].toLowerCase()) + x.slice(1);
+    let v = Object.hasOwn(DICT, k) ? DICT[k] : null; if (v == null && k && Object.hasOwn(DICT, flip(k))) v = flip(DICT[flip(k)]);
+    return v == null ? null : v.replace(/#/g, () => nums.shift() ?? ''); };
+  const all = (a, sep) => a && a.every(x => x != null) ? a.join(sep) : null;
+  return function phrase(s) { // составные фразы собираем из переведённых частей; не вышло целиком, оставляем русскую
+    let v = one(s), m; if (v != null || !/[а-яё]/i.test(s)) return v ?? s;
+    const P = x => { const y = phrase(x); return /[а-яё]/i.test(y) ? null : y; };
+    if (m = /^Шаг (\d+) из (\d+)([.:]) (.+)$/.exec(s)) v = all([G.step(m[1], m[2]) + m[3], P(m[4])], ' ');
+    else if (m = /^Понадобится: (.+)$/.exec(s)) v = all([G.need, all(m[1].split(/, (?!\d{3}\b)/).map(P), ', ')], ' ');
+    else if (m = /^Робот (?=[А-ЯЁ])(.+)$/.exec(s)) v = all(['Robot', P(m[1])], ' ');
+    else if (m = /^(.+?) для 3D-печати(?:, (\d+) шт\.)?$/.exec(s)) v = all([P(m[1]), G.print + (m[2] ? `, ${m[2]} ${G.pcs}` : '')], ', ');
+    else if (m = /^Сдать до (\d+) (\S+)$/.exec(s)) v = G.due(m[1], G.months[MONTHS.indexOf(m[2])] || m[2]);
+    else if (m = /^(Ты вошёл как|Задания:|Учитель:|Файл отдан на сохранение:|Удалить робота|Заказ) (.+)$/.exec(s)) v = G.lead[m[1]] + ' ' + (P(m[2]) ?? m[2]); // дальше имя или номер
+    else { const parts = s.replace(/([.!?…]) /g, '$1\n').split('\n');
+      if (parts.length > 1) v = all(parts.map(P), ' ');
+      if (v == null && /[^.]\.$/.test(s)) v = all([P(s.slice(0, -1))], '') ?? null, v = v && v.replace(/\.?$/, '.');
+      if (v == null && (m = /^([^:]+): (.+)$/.exec(s))) v = all([one(m[1] + ':') ?? (P(m[1]) == null ? null : P(m[1]) + ':'), P(m[2])], ' '); }
+    return v ?? s;
+  };
 }
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const uzPhrase = phrasebook(UZ_TEXT, { num: n => n, step: (a, b) => `${b} qadamdan ${a}-si`, need: 'Kerak bo‘ladi:', print: '3D chop etish uchun', pcs: 'dona', due: (d, m) => `${d}-${m}gacha topshirish`,
+  months: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
+  lead: { 'Ты вошёл как': 'Sen kirding:', 'Задания:': 'Topshiriqlar:', 'Учитель:': 'O‘qituvchi:', 'Файл отдан на сохранение:': 'Fayl saqlashga berildi:', 'Удалить робота': 'Robotni o‘chirish:', 'Заказ': 'Buyurtma' } });
 // Узбекские слова ребёнка для ответов без ИИ: к тексту добавляются русские, их и ищут правила в idea.js.
 const UZ_HEAR = [[/o.?rgimchak|oyoq/i, 'паук'], [/\bit(ni|ga)?\b|kuchuk/i, 'собака'], [/\bilon/i, 'змея'], [/\bkran/i, 'кран'], [/lunoxod|\boy(da|ga)?\b|kosmos/i, 'луноход'], [/odam|ikki oyoq|shagoxod|raqs/i, 'танец человек'], [/\bjon\b/i, 'джон'], [/vezdexod|qo.?l/i, 'вездеход с рукой'],
   [/tez/i, 'быстрее'], [/arzon|narx|qancha turadi/i, 'дешевле цена'], [/yiqil|ag.?dar|barqaror/i, 'падает'], [/kuchli|qiyalik/i, 'сильнее'], [/kvadrat/i, 'квадрат'], [/devor|to.?siq/i, 'программу объезжать стены'], [/hunar|tomosha/i, 'трюк'], [/kubik|\bol(ib(?! kel)|sin)?\b/i, 'кубик взять'], [/doira|yetkaz/i, 'круг'],
   [/\boq(qa)?\b/i, 'белый'], [/qora|grafit/i, 'чёрный'], [/ko.?k|po.?lat/i, 'синий'], [/to.?q sariq|oranj/i, 'оранжевый'], [/fanera|yog.?och/i, 'фанера'], [/supur|tozala|chiqindi|chang/i, 'убирать мусор'], [/gul|o.?simlik|tuvak/i, 'растение горшок'], [/qalam|tashi|yuk|olib kel/i, 'карандаши груз лоток'], [/magnit/i, 'магнит'], [/cho.?mich|ekskavator/i, 'ковш экскаватор'], [/kiradi/i, 'входит']];
-function uzHear(t) { return /[a-z]{2}/i.test(t) && !/[а-яё]/i.test(t) ? t + UZ_HEAR.filter(([r]) => r.test(t)).map(x => ' ' + x[1]).join('') : t; }
-if (typeof window === 'undefined') module.exports = { uzPhrase, uzHear, UZ_DICT };
+function uzHear(t) { if (typeof window !== 'undefined' && window.LANG === 'en') return enHear(t); return /[a-z]{2}/i.test(t) && !/[а-яё]/i.test(t) ? t + UZ_HEAR.filter(([r]) => r.test(t)).map(x => ' ' + x[1]).join('') : t; }
+if (typeof window === 'undefined') module.exports = { phrasebook, uzPhrase, uzHear };
 else (() => {
-  let lang = null; try { lang = localStorage.getItem('robojon-lang'); } catch {} lang ||= /^uz/i.test(navigator.language) ? 'uz' : 'ru';
-  window.LANG = lang; window.tr = s => lang === 'uz' ? uzPhrase(String(s)) : s;
+  let lang = null; try { lang = localStorage.getItem('robojon-lang'); } catch {} if (!['ru', 'uz', 'en'].includes(lang)) lang = /^uz/i.test(navigator.language) ? 'uz' : 'ru'; // английский только по выбору: у многих семей телефон на английском, а говорят по-русски
+  const phrase = lang === 'uz' ? uzPhrase : lang === 'en' ? phrasebook(EN_TEXT, EN_GLUE) : null;
+  window.LANG = lang; window.tr = s => phrase ? phrase(String(s)) : s;
   document.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === lang) return; try { localStorage.setItem('robojon-lang', b.dataset.lang); } catch {} location.reload(); });
-  if (lang !== 'uz') return; document.documentElement.lang = 'uz';
+  if (!phrase) return; document.documentElement.lang = lang;
   const SKIP = 'pre,code,textarea,[data-lang]', A = ['aria-label', 'placeholder', 'title', 'alt'];
-  const text = n => { const s = n.data; if (!/[а-яё]/i.test(s) || n.parentElement?.closest(SKIP)) return; const t = s.trim().replace(/\s+/g, ' '), v = uzPhrase(t); if (v !== t) n.data = s.match(/^\s*/)[0] + v + s.match(/\s*$/)[0]; };
-  const attrs = e => A.forEach(a => { const s = e.getAttribute(a); if (s && /[а-яё]/i.test(s)) { const v = uzPhrase(s); if (v !== s) e.setAttribute(a, v); } });
+  const text = n => { const s = n.data; if (!/[а-яё]/i.test(s) || n.parentElement?.closest(SKIP)) return; const t = s.trim().replace(/\s+/g, ' '), v = phrase(t); if (v !== t) n.data = s.match(/^\s*/)[0] + v + s.match(/\s*$/)[0]; };
+  const attrs = e => A.forEach(a => { const s = e.getAttribute(a); if (s && /[а-яё]/i.test(s)) { const v = phrase(s); if (v !== s) e.setAttribute(a, v); } });
   const walk = n => { if (n.nodeType === 3) return text(n); if (n.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(n.nodeName)) return; attrs(n); n.childNodes.forEach(walk); };
   new MutationObserver(L => L.forEach(m => m.type === 'childList' ? m.addedNodes.forEach(walk) : m.type === 'attributes' ? attrs(m.target) : text(m.target))).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: A });
   document.addEventListener('DOMContentLoaded', () => walk(document.body));

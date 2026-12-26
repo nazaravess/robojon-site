@@ -1,5 +1,5 @@
 // Общее: язык, иконки, числа, память браузера.
-const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('robosite-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('robosite-' + k, JSON.stringify(v)); if (k === 'lang') localStorage.setItem('robojon-lang', v === 'uz' ? 'uz' : 'ru'); /* Студия откроется на том же языке */ } catch {} } };
+const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('robosite-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('robosite-' + k, JSON.stringify(v)); if (k === 'lang') localStorage.setItem('robojon-lang', v); /* Студия откроется на том же языке */ } catch {} } };
 let lang = mem.get('lang', 'ru');
 { const q = new URLSearchParams(location.search).get('lang'); if (['ru', 'uz', 'en'].includes(q)) mem.set('lang', lang = q); } // ссылка вида robojon.com/?lang=en сразу открывает нужный язык
 const t = (ru, uz) => lang === 'uz' ? uz : lang === 'en' ? EN[ru] ?? ru : ru;
