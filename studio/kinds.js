@@ -10,6 +10,8 @@ const KINDS = {
   hexa:   { name: 'Паук', short: 'Паук, 6 ног', job: 'шагает на шести ногах, всегда стоит на трёх', tools: ['shell', 'tray', 'pot'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'моторам легче', 'в самый раз', 'шаг шире'), trick: 'помахать лапой', make: makeHexa },
   dog:    { name: 'Робопёс', short: 'Пёс, 4 ноги', job: 'бегает рысью и даёт лапу', tools: ['tail', 'bags', 'tray'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'как такса', 'в самый раз', 'шаг шире'), trick: 'дать лапу', make: makeDog },
   biped:  { name: 'Шагоход', short: 'Две ноги', job: 'ходит на двух ногах и танцует', tools: ['arms', 'tray'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'устойчивее', 'в самый раз', 'выше и быстрее'), trick: 'танец', make: makeBiped },
+  phone:  { name: 'Ходячий смартфон', short: 'Смартфон', job: 'ходит на двух ногах, а смартфон служит ему мозгом и лицом', tools: ['arms', 'ears'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'устойчивее', 'в самый раз', 'выше и быстрее'), trick: 'помахать и подмигнуть', make: makePhone },
+  dino:   { name: 'Динозавр', short: 'Динозавр', job: 'топает на двух ногах, щёлкает челюстью и рычит', tools: ['spikes'], tab: 'Ноги', sizes: SZ('Короткие', 'Средние', 'Длинные', 'устойчивее', 'в самый раз', 'выше и быстрее'), trick: 'зарычать', make: makeDino },
   snake:  { name: 'Змея', short: 'Змея', job: 'ползёт волной и пролезает в узкие места', tools: ['lamp', 'flag'], tab: 'Длина', sizes: SZ('Короткая', 'Средняя', 'Длинная', '6 звеньев', '7 звеньев', '9 звеньев'), trick: 'свернуться', make: makeSnake },
   moon:   { name: 'Луноход', short: '6 колёс', job: 'едет по неровному месту на шести колёсах', tools: ['panel', 'cam', 'balls', 'tray', 'pot'], tab: 'Колёса', sizes: SZ('Маленькие', 'Обычные', 'Большие', 'сильнее', 'готовые', 'быстрее'), trick: 'осмотреться', make: makeMoon },
   duo:    { name: 'Тележка', short: '2 колеса', job: 'самая простая и дешёвая, хороша для начала', tools: ['tray', 'brush', 'push', 'pot', 'cam', 'balls'], tab: 'Колёса', sizes: WHEELS },
@@ -102,6 +104,7 @@ function gadget(tool, o) {
   const animate = s => { const p = s.trick, pull = p < 0 ? 0 : p < 0.45 ? ease(p / 0.45) : p < 0.5 ? 1 - (p - 0.45) / 0.05 : 0, f = p < 0.5 ? 0 : Math.min(1, (p - 0.5) / 0.22); knob.position.x = -14 * pull; ball.position.set(14 - 14 * pull + f * SHOT, 0, -150 * f * f); ball.visible = !(p > 0.72 && p < 0.96); }; animate({ trick: -1 });
   return { mass: 24, buy: [...servo, ['Мягкие шарики, трубка и резинка', COST.pompom, 'est']], animate };
 }
+const LEGGED = ['hexa', 'dog', 'biped', 'phone', 'dino', 'snake'], TWOLEG = ['biped', 'phone', 'dino']; // у ходячих моторы это сервомоторы
 const SHOT = 700; // на столько миллиметров летит мягкий шарик
 function cargoGear(K, tool, l, w, z, x = 0) { // лоток или горшок на верхней плите
   const h2 = [circle(1.7, 18, 0, 20), circle(1.7, -18, 0, 20)], pot = tool === 'pot', o = new THREE.Group();
@@ -215,11 +218,9 @@ function makeDog(cfg) {
 }
 
 const turned = o => { o.rotation.z = Math.PI / 2; return o; };
-/* ---------- шагоход ---------- */
-function makeBiped(cfg) {
-  const K = frame0(cfg), { add, cut, P, paint } = K, L = { s: 34, m: 46, l: 58 }[cfg.wheels], za = 24, hz = za + L, zb = hz + 10, X = 78, Y = 92, Hb = 62, ys = 25;
-  const pl = cut('bottom', 'Дно и крышка', 2, rrect(X, Y, 6), holes4(20, 36), true), sd = cut('side', 'Боковая стенка', 2, rect(-X / 2 + 3, 0, X / 2 - 3, Hb), [circle(4, 0, 38, 24)], true), fr = cut('face', 'Лицо', 1, rect(-Y / 2 + 3, 0, Y / 2 - 3, Hb), [circle(8.2, -13, 42, 40), circle(8.2, 13, 42, 40), oblong(30, 4, 0, 22)], true), bk = cut('back', 'Спинка', 1, rect(-Y / 2 + 3, 0, Y / 2 - 3, Hb), [0, 1, 2, 3].map(i => oblong(40, 4, 0, 18 + i * 9)), true);
-  add('bottom', 'Дно корпуса', mm(X, Y, T), 'laser', pl.m, [0, 0, zb], [0, 0, 0], at(new THREE.Mesh(pl.g, paint), 0, 0, zb), K.note, ['Дно корпуса', 'Положи дно. К нему снизу крепятся ноги, внутрь встаёт электроника.', 'дно']);
+/* ---------- две ноги: шагоход, смартфон, динозавр ---------- */
+function twoLegs(K, L, za, hz, ys) {
+  const { add, cut, P, paint } = K;
   const sv = new THREE.Group(); for (const s of [1, -1]) { const o = servoY(s); o.position.set(5, s * (ys + 6), hz); sv.add(o); }
   add('servo', 'Сервомоторы бёдер, 2 шт.', '23 × 12 × 29 мм', 'buy', 22, [0, 0, hz], [0, 0, -26], sv, 'Качают ноги вперёд и назад', ['Моторы ног', 'Прикрути два сервомотора под дно, валами в стороны.', '2 сервомотора, 4 винта']);
   // нога: две параллельные тяги, поэтому стопа всегда ровная
@@ -227,6 +228,20 @@ function makeBiped(cfg) {
   const J = [1, -1].map(s => { const g = new THREE.Group(), a = new THREE.Group(), bs = [-12, 12].map(x => { const b = grp(upright(bar.g, PLY(), 0)); b.position.set(x, 0, 0); g.add(b); return b; }), foot1 = new THREE.Group(), k = servoObj(); g.position.set(0, s * (ys + 11), hz); k.rotation.set(0, Math.PI / 2, 0); k.position.set(14, 0, -8); foot1.add(at(new THREE.Mesh(ft.g, paint), 2, 0, -za + 2), at(new THREE.Mesh(solid({ base: rrect(74, 40, 10), t: 2 }), RUB()), 2, 0, -za), k); a.add(boxM(34, 9, 9, PRINT(), 0, 0, 0), foot1); g.add(a); legs.add(g); return { g, a, bs, foot: foot1, s }; });
   const an = gps(P, 'ankle', 'Лодыжка', 2, solid({ base: rrect(34, 16, 2), t: 9 }), 0.5);
   add('legs', 'Ноги, 2 шт.', mm(78, 44, L + za), 'laser', 4 * bar.m + 2 * (ft.m + an.mass + SERVO.mass + 6), [0, 0, 18], [0, 0, -56], legs, 'Большие стопы держат равновесие. Мотор в лодыжке наклоняет робота', ['Ноги', 'Соедини стопу, лодыжку с мотором и две тяги. Тяги должны ходить свободно.', '2 стопы, 4 тяги, 2 лодыжки, 2 сервомотора']);
+  return J;
+}
+// Шаг на двух ногах: тело качается с ноги на ногу. sway: насколько сильно, у высоких меньше.
+function strideTwo(J, s, root, L, stroke, ys, sway, w, d) {
+  const f = s.ph / stroke * Math.PI, roll = 0.13 * sway * s.amp * Math.sin(f) + 0.15 * sway * w * Math.sin(d); root.rotation.set(roll, 0, 0.14 * s.amp * Math.cos(f) * 0.5 + 0.3 * w * Math.sin(d / 2)); let dz = 0;
+  J.forEach(q => { const g = q.s > 0 ? s.gl : s.gr, x = -q.s * Math.cos(f) * g * stroke / 2 * 0.9, a = Math.asin(x / L), ca = Math.cos(a); q.bs.forEach(b => { b.rotation.y = Math.PI / 2 - a; }); q.a.position.set(x, 0, -L * ca); q.foot.rotation.x = -roll; dz = Math.max(dz, L * (ca - 1)); });
+  root.position.z = (ys + 11) * Math.abs(Math.sin(roll)) + dz; return f;
+}
+/* ---------- шагоход ---------- */
+function makeBiped(cfg) {
+  const K = frame0(cfg), { add, cut, P, paint } = K, L = { s: 34, m: 46, l: 58 }[cfg.wheels], za = 24, hz = za + L, zb = hz + 10, X = 78, Y = 92, Hb = 62, ys = 25;
+  const pl = cut('bottom', 'Дно и крышка', 2, rrect(X, Y, 6), holes4(20, 36), true), sd = cut('side', 'Боковая стенка', 2, rect(-X / 2 + 3, 0, X / 2 - 3, Hb), [circle(4, 0, 38, 24)], true), fr = cut('face', 'Лицо', 1, rect(-Y / 2 + 3, 0, Y / 2 - 3, Hb), [circle(8.2, -13, 42, 40), circle(8.2, 13, 42, 40), oblong(30, 4, 0, 22)], true), bk = cut('back', 'Спинка', 1, rect(-Y / 2 + 3, 0, Y / 2 - 3, Hb), [0, 1, 2, 3].map(i => oblong(40, 4, 0, 18 + i * 9)), true);
+  add('bottom', 'Дно корпуса', mm(X, Y, T), 'laser', pl.m, [0, 0, zb], [0, 0, 0], at(new THREE.Mesh(pl.g, paint), 0, 0, zb), K.note, ['Дно корпуса', 'Положи дно. К нему снизу крепятся ноги, внутрь встаёт электроника.', 'дно']);
+  const J = twoLegs(K, L, za, hz, ys);
   const z1 = zb + T;
   add('battery', 'Аккумуляторы 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [0, 0, z1 + 10], [-90, 0, 10], at(turned(batteryObj()), 0, 0, z1), 'Обычный размер AA. Литиевых нет', ['Питание', 'Приклей отсек на дно: тяжёлое внизу.', 'отсек, 4 аккумулятора AA', 'Проверь плюс и минус у каждого элемента.']);
   const el = grp(at(brainObj(), -14, 0, 0), at(pcaObj(), 18, 0, -4)); add('brain', 'Контроллер и плата моторов', '58 × 62 × 13 мм', 'buy', 19, [0, 0, z1 + 32], [-90, 0, 60], at(el, -2, 0, z1 + 33), 'ESP32 хранит программу, PCA9685 управляет моторами', ['Платы', 'Поставь платы на полочку над батареями.', 'ESP32, плата PCA9685, вспененный скотч']);
@@ -240,10 +255,81 @@ function makeBiped(cfg) {
   if (cfg.tool === 'arms') { const f = cut('hand', 'Рука', 2, strip([[0, 0], [30, 0], [50, 0], [62, 7]], [15, 12, 12, 7]), [circle(3.4, 0, 0, 24)]), o = new THREE.Group(); for (const s of [1, -1]) { const a = new THREE.Group(); a.position.set(0, s * (Y / 2 + 5), z1 + 38); a.add(upright(f.g, PLY()), cyl(5, 4, PRINT(), 'y', 0, -s * 3, 0)); o.add(a); arms.push(a); } add('tool', 'Руки, 2 шт.', '70 × 15 × 3 мм', 'laser', 2 * (f.m + SERVO.mass), [0, 0, z1 + 25], [0, 0, 40], o, 'Каждую двигает свой мотор внутри корпуса', ['Руки', 'Насади руки на валы, которые выходят из боковых стенок.', '2 руки, 2 сервомотора']); }
   else cargo = cargoGear(K, 'tray', 74, 84, z3);
   const stroke = L * 0.62;
-  const animate = (s, root) => { const f = s.ph / stroke * Math.PI, w = hump(s.trick), d = s.trick * 26, roll = 0.13 * s.amp * Math.sin(f) + 0.15 * w * Math.sin(d); root.rotation.set(roll, 0, 0.14 * s.amp * Math.cos(f) * 0.5 + 0.3 * w * Math.sin(d / 2)); let dz = 0;
-    J.forEach(q => { const g = q.s > 0 ? s.gl : s.gr, x = -q.s * Math.cos(f) * g * stroke / 2 * 0.9, a = Math.asin(x / L), ca = Math.cos(a); q.bs.forEach(b => { b.rotation.y = Math.PI / 2 - a; }); q.a.position.set(x, 0, -L * ca); q.foot.rotation.x = -roll; dz = Math.max(dz, L * (ca - 1)); });
-    root.position.z = (ys + 11) * Math.abs(Math.sin(roll)) + dz; arms.forEach((a, i) => { const k = i ? -1 : 1; a.rotation.y = Math.PI / 2 - 0.15 + k * 0.5 * s.amp * Math.cos(f) - w * (2.2 + 0.5 * Math.sin(d + i * 2)); }); };
+  const animate = (s, root) => { const w = hump(s.trick), d = s.trick * 26, f = strideTwo(J, s, root, L, stroke, ys, 1, w, d);
+    arms.forEach((a, i) => { const k = i ? -1 : 1; a.rotation.y = Math.PI / 2 - 0.15 + k * 0.5 * s.amp * Math.cos(f) - w * (2.2 + 0.5 * Math.sin(d + i * 2)); }); };
   return done(K, { cargo, plateZ: zb, xF: 41, cx: -37, half: ys + 11 + 22, front: 48, nose: 48, tail: 42, hw: 58, halfT: 60, vmax: stroke / 0.45, stroke, servo: true, legs: 2, pull: kg => legPull(kg, 1, 16), zoom: 1.25 + (L - 46) * 0.006, mid: 34 + (L - 46) * 0.7, buy: servoBuy(cfg.tool === 'arms' ? 6 : 4), animate });
+}
+
+/* ---------- ходячий смартфон ----------
+   Смартфон семьи стоит на полке между зажимами. За ним рюкзак: аккумуляторы и платы, они уравновешивают телефон. */
+function makePhone(cfg) {
+  const K = frame0(cfg), { add, cut, P, paint } = K, L = { s: 34, m: 46, l: 58 }[cfg.wheels], za = 24, hz = za + L, zb = hz + 10, X = 86, Y = 92, ys = 25, z1 = zb + T, xp = 17, PW = 76, PH = 158, PT = 9;
+  const pl = cut('bottom', 'Дно', 1, rrect(X, Y, 8), [...holes4(20, 36), circle(1.7, 36, 14, 20), circle(1.7, 36, -14, 20)], true);
+  add('bottom', 'Дно корпуса', mm(X, Y, T), 'laser', pl.m, [0, 0, zb], [0, 0, 0], at(new THREE.Mesh(pl.g, paint), 0, 0, zb), K.note, ['Дно корпуса', 'Положи дно. К нему снизу крепятся ноги, сверху встанут рюкзак и смартфон.', 'дно']);
+  const J = twoLegs(K, L, za, hz, ys);
+  // датчик под дном, между ногами: телефон не закрывает ему дорогу
+  const f = cut('face', 'Панель датчика', 1, rrect(50, 28, 5), [circle(8.2, -13, -1, 40), circle(8.2, 13, -1, 40)]);
+  add('sensor', 'Датчик расстояния HC-SR04', '45 × 20 × 15 мм', 'buy', 9 + f.m, [37, 0, zb - 14], [60, 0, -10], at(grp(across(f.g, PLY()), at(sensorObj(), 1, 0, -1)), 37, 0, zb - 14), 'Измеряет расстояние до препятствия по звуку', ['Датчик', 'Вставь датчик в панель и закрепи её под дном спереди.', 'панель, датчик HC-SR04, 2 винта']);
+  // спинка: к ней спереди прижат телефон, сзади висит рюкзак
+  const BH = 118, bk = cut('back', 'Спинка', 1, rrect(84, BH, 10, 0, BH / 2), [0, 1].flatMap(i => [oblong(20, 3.4, 29, 40 + i * 50), oblong(20, 3.4, -29, 40 + i * 50)]).concat([oblong(26, 8, 0, 100)]));
+  const ribs = cut('rib', 'Ребро спинки', 2, [V2(-41, 0), V2(12, 0), V2(12, 86), V2(4, 86), V2(-41, 30)], [circle(8, -14, 22, 32)]), xb = xp - 3, st = grp(across(bk.g, paint, xb, z1));
+  for (const s of [1, -1]) st.add(at(upright(ribs.g, PLY()), 0, s * 37, z1));
+  add('back', 'Спинка с двумя рёбрами', mm(84, BH, T), 'laser', bk.m + 2 * ribs.m, [xb - 5, 0, z1 + 52], [-10, 0, 96], st, 'Держит телефон прямо', ['Спинка', 'Приклей спинку к дну и подопри её сзади двумя рёбрами.', 'спинка, 2 ребра, клей ПВА', 'Дай клею высохнуть час: спинка держит телефон.']);
+  add('battery', 'Аккумуляторы 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [-21, 0, z1 + 10], [-90, 0, 6], (() => { const o = turned(batteryObj()); return at(grp(o), -10, 0, z1); })(), 'Стоят сзади внизу и уравновешивают телефон', ['Питание', 'Приклей отсек к дну сзади: тяжёлое внизу.', 'отсек, 4 аккумулятора AA', 'Проверь плюс и минус у каждого элемента.']);
+  const el = grp(at(brainObj(), 0, 0, 0)), pc = at(pcaObj(), 0, 0, 0); el.children[0].rotation.y = -Math.PI / 2; el.children[0].position.set(xb - 12, 0, z1 + 84); pc.rotation.y = -Math.PI / 2; pc.position.set(xb - 6, 0, z1 + 46);
+  add('brain', 'Контроллер и плата моторов', '58 × 62 × 13 мм', 'buy', 19, [xb - 10, 0, z1 + 62], [-110, 0, 40], grp(el, pc), 'ESP32 слушает смартфон по Wi-Fi, PCA9685 управляет моторами', ['Платы', 'Приклей обе платы к спинке сзади.', 'ESP32, плата PCA9685, вспененный скотч']);
+  wiring(K, [[[xb - 14, 20, z1 + 44], [-30, 38, z1 + 30], [4, 34, zb - 4]], [[xb - 14, -20, z1 + 44], [-30, -38, z1 + 30], [4, -34, zb - 4]], [[xb - 12, 0, z1 + 70], [-34, 6, z1 + 40], [30, 8, zb - 6]]]);
+  // полка с бортиком и четыре зажима: винты ходят в прорезях, поэтому подходит телефон шириной от 66 до 82 мм
+  const sg = solid({ base: rrect(18, 60, 3), holes: [circle(1.7, 5, 14, 20), circle(1.7, 5, -14, 20)], t: 3, boss: rrect(3, 60, 1, 7.4), inner: rrect(0.4, 0.4, 0.1, 7.4), h: 9 }), sp = gps(P, 'shelf', 'Полка для телефона', 1, sg), cg = solid({ base: [V2(-7, -7), V2(12, -7), V2(12, 7), V2(-7, 7)], holes: [circle(1.7, -1, 0, 20)], t: 3, boss: [V2(9, -7), V2(12, -7), V2(12, 7), V2(9, 7)], inner: rrect(0.4, 0.4, 0.1, 10.5), h: 15 }), cp = gps(P, 'clamp', 'Зажим телефона', 4, cg, 0.9), cl = new THREE.Group();
+  cl.add(at(new THREE.Mesh(sg, PRINT()), xp + 5, 0, z1));
+  for (const s of [1, -1]) for (const h of [40, 90]) { const m = new THREE.Mesh(cg, PRINT()); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, s, 0), new THREE.Vector3(0, 0, s), new THREE.Vector3(1, 0, 0))); m.position.set(xb + 1.5, s * (PW / 2 - 8), z1 + h); cl.add(m, cyl(2.8, 2, STEEL(), 'x', xb - 3, s * (PW / 2 - 9), z1 + h)); }
+  add('shelf', 'Полка и 4 зажима', '18 × 60 × 9 мм', 'print', sp.mass + 4 * cp.mass + 8, [xp, 0, z1 + 45], [44, 0, 40], cl, 'Подходит телефон шириной от 66 до 82 мм', ['Держатель', 'Прикрути полку к дну и зажимы к спинке. Сдвинь зажимы так, чтобы телефон сидел плотно.', 'полка, 4 зажима, 6 винтов M3 × 10']);
+  // телефон с лицом
+  const ph = new THREE.Group(), zc = z1 + 3 + PH / 2, GLOW = mats.phoneGlow ||= new THREE.MeshStandardMaterial({ color: '#8fe9ff', emissive: '#39c8ee', emissiveIntensity: 1.5 }), HOT = mats.phoneHot ||= new THREE.MeshStandardMaterial({ color: '#ff9a4d', emissive: '#ff6a1a', emissiveIntensity: 1.1 }), face = (g, m, x, y, z) => { const o = across(g, m); o.position.set(x, y, z); return o; };
+  ph.add(face(solid({ base: rrect(PW, PH, 11), t: PT - 1 }), mat('#23262a', 0.35, 0.4), 0, 0, 0), face(solid({ base: rrect(PW - 5, PH - 5, 9), t: 1 }), mat('#0b0f14', 0.15, 0.1), PT - 1, 0, 0), cyl(2, 0.6, mat('#2d3640', 0.2), 'x', PT + 0.2, 0, PH / 2 - 8));
+  const ey = [1, -1].map(s => { const o = new THREE.Group(); o.add(face(solid({ base: rrect(17, 27, 8), t: 0.8 }), GLOW, 0, 0, 0)); o.position.set(PT, s * 17, 24); ph.add(o); return o; }), grin = Array.from({ length: 13 }, (_, i) => V2(-14 + i * 28 / 12, -7 * Math.sin(i / 12 * Math.PI))), mouth = new THREE.Group(); mouth.add(face(solid({ base: ccw(strip(grin.map(p => [p.x, p.y]), Array(13).fill(3.6))), t: 0.8 }), GLOW, 0, 0, 0)); mouth.position.set(PT, 0, -6); ph.add(mouth);
+  for (const s of [1, -1]) ph.add(face(solid({ base: circle(4, 0, 0, 28), t: 0.7 }), HOT, PT, s * 27, 1));
+  add('phone', 'Твой смартфон', 'до 82 × 165 × 11 мм', 'own', 200, [xp + PT / 2, 0, zc], [96, 0, 40], at(ph, xp, 0, zc), 'Мозг и лицо робота. В набор не входит: подойдёт старый телефон семьи', ['Смартфон', 'Поставь телефон на полку экраном вперёд и поджми зажимы. Спроси взрослых, какой телефон можно взять.', 'смартфон из дома, в наборе его нет', 'Сначала проверь походку без телефона, над мягким ковром.']);
+  let arms = [];
+  if (cfg.tool === 'arms') { const a0 = cut('hand', 'Рука', 2, strip([[0, 0], [30, 0], [50, 0], [62, 7]], [15, 12, 12, 7]), [circle(3.4, 0, 0, 24)]), o = new THREE.Group(); for (const s of [1, -1]) { const a = new THREE.Group(); a.position.set(-4, s * 53, z1 + 64); a.add(upright(a0.g, paint), cyl(5, 4, PRINT(), 'y', 0, -s * 3, 0)); o.add(a, at(servoY(s), -4, s * 47, z1 + 64)); arms.push(a); } add('tool', 'Руки, 2 шт.', '70 × 15 × 3 мм', 'laser', 2 * (a0.m + SERVO.mass), [0, 0, z1 + 55], [0, 0, 40], o, 'Каждую двигает свой мотор на ребре спинки', ['Руки', 'Прикрути два сервомотора к рёбрам и насади руки на валы.', '2 руки, 2 сервомотора']); }
+  else { const e = cut('ear', 'Ухо', 2, ccw([V2(-15, 0), V2(15, 0), V2(13, 16), V2(4, 40), V2(-6, 30), V2(-13, 16)]), [circle(5, 0, 14, 28)]), o = new THREE.Group(); const hd = cut('band', 'Планка для ушей', 1, rrect(84, 62, 8, 0, 0), [oblong(40, 20, 0, 4)]); o.add(across(hd.g, PLY(), xb - 3, z1 + BH + 14)); for (const s of [1, -1]) { const m = across(e.g, paint, xb, z1 + BH + 40); m.position.y = s * 26; if (s < 0) m.scale.x = -1; o.add(m); } add('tool', 'Уши, 2 шт.', '40 × 30 × 3 мм', 'laser', 2 * e.m + hd.m, [xb, 0, z1 + BH + 30], [-20, 0, 130], o, 'Без моторов, поэтому этот вариант дешевле', ['Уши', 'Приклей планку к спинке сверху, а к ней уши.', 'планка, 2 уха, клей ПВА']); }
+  const stroke = L * 0.56;
+  const animate = (s, root) => { const w = hump(s.trick), d = s.trick * 26, f = strideTwo(J, s, root, L, stroke, ys, 0.75, w, d), bl = ((s.t + 1) % 3.4) < 0.14 ? 0.12 : 1;
+    ey[0].scale.z = bl; ey[1].scale.z = w > 0.5 && Math.sin(d / 2) > 0 ? 0.14 : bl; const look = 3 * Math.sin(s.t * 0.9); ey.forEach((e, i) => { e.position.y = (i ? -17 : 17) + look; }); mouth.scale.set(1, 1 + 0.25 * w, 1 + 0.9 * w * Math.abs(Math.sin(d)));
+    arms.forEach((a, i) => { const k = i ? -1 : 1; a.rotation.y = Math.PI / 2 - 0.15 + k * 0.5 * s.amp * Math.cos(f) - w * (i ? 0.4 : 2.3 + 0.45 * Math.sin(d * 1.3)); }); };
+  return done(K, { plateZ: zb, xF: 41, cx: -37, half: ys + 11 + 22, front: 48, nose: 48, tail: 44, hw: 62, halfT: 62, vmax: stroke / 0.5, stroke, servo: true, legs: 2, pull: kg => legPull(kg, 1, 16), zoom: 1.75 + (L - 46) * 0.006, mid: 88 + (L - 46) * 0.7, buy: servoBuy(cfg.tool === 'arms' ? 6 : 4), animate });
+}
+
+/* ---------- динозавр ----------
+   Два фанерных профиля, между ними электроника. Длинный хвост уравновешивает голову. */
+function makeDino(cfg) {
+  const K = frame0(cfg), { add, cut, paint } = K, L = { s: 34, m: 46, l: 58 }[cfg.wheels], za = 24, hz = za + L, zb = hz + 10, z1 = zb + T, ys = 25, yp = 37.5;
+  const pl = cut('bottom', 'Дно', 1, rrect(96, 78, 6), holes4(20, 33), true);
+  add('bottom', 'Дно корпуса', mm(96, 78, T), 'laser', pl.m, [0, 0, zb], [0, 0, 0], at(new THREE.Mesh(pl.g, paint), 0, 0, zb), K.note, ['Дно корпуса', 'Положи дно. К нему снизу крепятся ноги, внутрь встаёт электроника.', 'дно']);
+  const J = twoLegs(K, L, za, hz, ys);
+  add('battery', 'Аккумуляторы 4 × AA с выключателем', '71 × 65 × 20 мм', 'buy', 114, [-8, 0, z1 + 10], [0, 0, 26], at(batteryObj(), -8, 0, z1), 'Обычный размер AA. Литиевых нет', ['Питание', 'Приклей отсек на дно: тяжёлое внизу.', 'отсек, 4 аккумулятора AA', 'Проверь плюс и минус у каждого элемента.']);
+  add('brain', 'Контроллер и плата моторов', '58 × 62 × 13 мм', 'buy', 19, [-10, 0, z1 + 32], [0, 0, 70], at(grp(at(brainObj(), -16, 0, 0), at(pcaObj(), 16, 0, -4)), -8, 0, z1 + 33), 'ESP32 хранит программу, PCA9685 управляет моторами', ['Платы', 'Поставь платы на полочку над батареями.', 'ESP32, плата PCA9685, вспененный скотч']);
+  // профиль: гладкая линия через опорные точки, снизу прямой край под дно
+  const curve = pts => new THREE.SplineCurve(pts.map(p => V2(...p))).getPoints(pts.length * 6), body = [...curve([[44, 0], [62, 16], [72, 44], [78, 68], [100, 74], [128, 78], [137, 90], [128, 106], [104, 116], [80, 120], [60, 108], [44, 84], [16, 72], [-20, 68], [-60, 58], [-104, 50], [-150, 52], [-108, 34], [-72, 16], [-46, 0]])];
+  const pr = cut('body', 'Бок динозавра', 2, body, [circle(5, 100, 100, 32), circle(1.7, 84, 80, 20), oblong(34, 5, -10, 48), oblong(34, 5, -10, 38), oblong(26, 5, -84, 44)], true), rb = cut('rib', 'Поперечина', 4, rrect(72, 16, 2), [oblong(40, 6, 0, 0)]), o = new THREE.Group();
+  for (const s of [1, -1]) o.add(at(upright(pr.g, paint), 0, s * yp, z1), cyl(4.6, 4, mat('#ef8432', 0.4), 'y', 100, s * yp, z1 + 100), cyl(2, 5, mat('#17191b', 0.3), 'y', 100, s * yp, z1 + 100));
+  for (const [x, z] of [[-84, 38], [-112, 44], [58, 62], [92, 106]]) o.add(across(rb.g, PLY(), x, z1 + z));
+  const ch = cut('chest', 'Грудь', 1, rrect(72, 42, 4, 0, 23), [0, 1, 2].map(i => oblong(40, 4, 0, 14 + i * 9))); o.add(across(ch.g, paint, 45, z1));
+  add('body', 'Два бока и поперечины', '287 × 120 × 3 мм', 'laser', 2 * pr.m + 4 * rb.m + ch.m, [-4, 0, z1 + 60], [0, 0, 110], o, K.note, ['Туловище', 'Соедини два бока грудью и четырьмя поперечинами и поставь их на дно.', '2 бока, грудь, 4 поперечины, клей ПВА', 'Дай клею высохнуть час.']);
+  const fp = cut('face', 'Морда', 1, rrect(72, 26, 4), [circle(8.2, -13, 0, 40), circle(8.2, 13, 0, 40)]);
+  add('sensor', 'Морда с датчиком', '72 × 26 × 15 мм', 'laser', fp.m + 9, [124, 0, z1 + 92], [70, 0, 110], at(grp(across(fp.g, PLY()), at(sensorObj(), 1, 0, 0)), 122, 0, z1 + 92), 'Ноздри это датчик расстояния', ['Морда', 'Вставь датчик в отверстия и закрепи панель между боками.', 'панель, датчик HC-SR04, 2 винта']);
+  // челюсть
+  const teeth = [[0, 7], [14, 7]]; for (let i = 0; i < 5; i++) teeth.push([16 + i * 7.5, 3], [19 + i * 7.5, 10]); teeth.push([53, 3], [55, -3], [46, -9], [16, -9], [0, -7], [-7, 0]);
+  const jw = cut('jaw', 'Челюсть', 2, ccw(teeth.map(p => V2(...p))), [circle(1.7, 0, 0, 20)]), jb = cut('chin', 'Подбородок', 1, rrect(30, 58, 3)), jaw = at(new THREE.Group(), 80, 0, z1 + 70); for (const s of [1, -1]) jaw.add(at(upright(jw.g, PLY()), 0, s * 30.5, 0)); jaw.add(at(new THREE.Mesh(jb.g, paint), 34, 0, -10));
+  add('jaw', 'Челюсть с мотором', '62 × 64 × 19 мм', 'laser', 2 * jw.m + jb.m + SERVO.mass, [100, 0, z1 + 68], [70, 0, 70], grp(jaw, at(servoY(1), 80, 20, z1 + 72)), 'Открывает её пятый сервомотор', ['Челюсть', 'Склей челюсть с зубами, насади на вал пятого мотора и на винт с другой стороны.', '2 челюсти, подбородок, сервомотор, винт M3', 'Не клади в пасть пальцы, пока робот включён.']);
+  // гребень и маленькие лапы
+  const top = [[60, 108], [44, 84], [16, 72], [-20, 68], [-60, 58], [-104, 50]], line = curve(top), spk = []; for (let i = 0; i + 4 < line.length; i += 4) { const a = line[i], b = line[i + 4]; spk.push(a, V2((a.x + b.x) / 2 - 5, (a.y + b.y) / 2 + 15 - Math.abs(i - 14) * 0.3)); } spk.push(line.at(-1));
+  const cr = cut('crest', 'Гребень', 1, ccw([...spk, ...line.slice().reverse().map(p => V2(p.x, p.y - 12))])), hn = cut('hand', 'Лапка', 2, strip([[0, 0], [14, -14], [30, -10]], [11, 8, 5])), t = grp(at(upright(cr.g, mat('#ef8432', 0.55)), 0, 0, z1)); for (const s of [1, -1]) t.add(at(upright(hn.g, PLY()), 56, s * (yp + 3), z1 + 34));
+  add('tool', 'Гребень и лапки', '170 × 70 × 3 мм', 'laser', cr.m + 2 * hn.m, [-10, 0, z1 + 72], [0, 0, 170], t, 'Украшение: можно вырезать свой узор', ['Гребень и лапки', 'Вставь гребень в поперечины, лапки приклей к бокам.', 'гребень, 2 лапки, клей ПВА']);
+  wiring(K, [[[8, 20, z1 + 30], [30, 30, z1 + 14], [8, 30, zb - 4]], [[8, -20, z1 + 30], [30, -30, z1 + 14], [8, -30, zb - 4]], [[8, 0, z1 + 38], [50, 0, z1 + 60], [112, 0, z1 + 88]]]);
+  const stroke = L * 0.6;
+  const animate = (s, root) => { const w = hump(s.trick), d = s.trick * 20; strideTwo(J, s, root, L, stroke, ys, 0.7, w * 0.35, d); root.rotation.y = -0.1 * w; jaw.rotation.y = 0.06 + 0.1 * s.amp * Math.abs(Math.sin(s.t * 3)) + w * 0.5 * (0.6 + 0.4 * Math.sin(d * 2)); };
+  return done(K, { plateZ: zb, xF: 41, cx: -37, half: ys + 11 + 22, front: 134, nose: 138, tail: 150, hw: 58, halfT: 58, vmax: stroke / 0.5, stroke, servo: true, legs: 2, pull: kg => legPull(kg, 1, 16), zoom: 1.75 + (L - 46) * 0.006, mid: 52 + (L - 46) * 0.7, buy: servoBuy(5), animate });
 }
 
 /* ---------- змея ---------- */

@@ -1,6 +1,80 @@
 // Узбекский язык Студии: «русская фраза = перевод», # на месте чисел. Алфавит новый (ö ğ ş ç, tools/uz_alphabet.js), а понимаем оба: oldUz в idea.js. Перевод сделал Claude, его ещё должен прочитать носитель языка.
 // Экран рисуется по-русски, а этот файл подменяет готовый текст. Чего здесь нет, останется русским: список таких фраз даёт tools/words.js.
 const UZ_TEXT = `
+Одиннадцать видов роботов. = Ön bir xil robot.
+Динозавр топает на двух ногах, щёлкает челюстью и рычит. = Dinozavr ikki oyoqda gursillab yuradi, jağini şaqillatadi va bökiradi.
+Ходячий смартфон ходит на двух ногах, а смартфон служит ему мозгом и лицом. = Yuradigan smartfon ikki oyoqda yuradi, smartfon esa uning miyasi va yuzi.
+Ходячий смартфон = Yuradigan smartfon
+Смартфон с ушами = Quloqli smartfon
+Динозавр = Dinozavr
+Высокий динозавр = Baland dinozavr
+Смартфон = Smartfon
+Гребень = Tojtaroq
+Уши = Quloqlar
+ходит на двух ногах, а смартфон служит ему мозгом и лицом = ikki oyoqda yuradi, smartfon esa uning miyasi va yuzi
+топает на двух ногах, щёлкает челюстью и рычит = ikki oyoqda gursillab yuradi, jağini şaqillatadi va bökiradi
+гуляет, а на экране у него живое лицо = sayr qiladi, ekranida esa jonli yuzi bor
+топает, рычит и щёлкает челюстью = gursillab yuradi, bökiradi va jağini şaqillatadi
+Топает, рычит и щёлкает челюстью = Gursillab yuradi, bökiradi va jağini şaqillatadi
+зарычать = bökiriş
+помахать и подмигнуть = qöl silkiş va köz qisiş
+Телефон это его мозг и лицо = Telefon uning miyasi va yuzi
+Гуляет и объезжает стены = Sayr qiladi va devorlarni aylanib ötadi
+Нужен свой телефон = Öz telefoningiz kerak
+Телефон шириной от # до # мм в набор не входит. = Eni # dan # mm gaça bölgan telefon töplamga kirmaydi.
+Спроси взрослых. = Kattalardan söra.
+Старый телефон становится мозгом и лицом. Телефон нужен свой. = Eski telefon miya va yuzga aylanadi. Telefon özingizniki bölişi kerak.
+Телефон это его мозг и лицо, а руки машут. Стоит высоко, поэтому шагает осторожно. = Telefon uning miyasi va yuzi, qöllari esa silkinadi. Böyi baland, şuning uçun ehtiyot bölib yuradi.
+Моторов меньше, поэтому дешевле, зато рук нет. = Motorlari kamroq, şuning uçun arzonroq, lekin qöllari yöq.
+Телефон не нужен, он легче и увереннее стоит. = Telefon kerak emas, u yengilroq va mustahkamroq turadi.
+Топает, рычит и щёлкает челюстью. Груз не везёт. = Gursillab yuradi, bökiradi va jağini şaqillatadi. Yuk taşimaydi.
+Шаг шире, но падать легче. = Qadami kengroq, lekin osonroq yiqiladi.
+Тоже зверь, на четырёх ногах стоит крепче. = Bu ham hayvon, tört oyoqda mustahkamroq turadi.
+Есть дома старый телефон, который можно взять? Он станет мозгом и лицом робота. = Uyda olsa böladigan eski telefon bormi? U robotning miyasi va yuzi böladi.
+Он должен пугать рыком или быстро бегать? = U bökirib qörqitsinmi yoki tez yugursinmi?
+Могу превратить его в ходячий смартфон, динозавра, паука, пса, кран, змею или луноход, сделать быстрее или дешевле, поменять цвет, написать программу. Что пробуем? = Uni yuradigan smartfon, dinozavr, örgimçak, it, kran, ilon yoki oy maşinasiga aylantira olaman, tezroq yoki arzonroq qilaman, rangini özgartiraman, dastur yozaman. Nimani sinaymiz?
+Датчик = Datçik
+Держатель = Uşlagiç
+Морда = Tumşuq
+Туловище = Tana
+Челюсть = Jağ
+Гребень и лапки = Tojtaroq va panjaçalar
+Спинка = Orqa devor
+Вставь гребень в поперечины, лапки приклей к бокам. = Tojtaroqni köndalang plastinalarga kirgiz, panjaçalarni yon tomonlarga yopiştir.
+Вставь датчик в отверстия и закрепи панель между боками. = Datçikni teşiklarga joyla va panelni ikki yon orasiga mahkamla.
+Вставь датчик в панель и закрепи её под дном спереди. = Datçikni panelga joyla va uni tubining ostiga, old tomonga mahkamla.
+Дай клею высохнуть час. = Yelim qurişi uçun bir soat kut.
+Дай клею высохнуть час: спинка держит телефон. = Yelim qurişi uçun bir soat kut: telefonni orqa devor uşlab turadi.
+Не клади в пасть пальцы, пока робот включён. = Robot yoqilganda oğziga barmoğingni tiqma.
+Положи дно. К нему снизу крепятся ноги, сверху встанут рюкзак и смартфон. = Tubini qöy. Pastiga oyoqlar mahkamlanadi, ustiga ryukzak va smartfon örnatiladi.
+Поставь телефон на полку экраном вперёд и поджми зажимы. Спроси взрослых, какой телефон можно взять. = Telefonni tokçaga ekranini oldinga qaratib qöy va qisqiçlarni sur. Qaysi telefonni oliş mumkinligini kattalardan söra.
+Приклей обе платы к спинке сзади. = Ikkala platani orqa devorning orqasiga yopiştir.
+Приклей отсек к дну сзади: тяжёлое внизу. = Batareya bölimini tubining orqa qismiga yopiştir: oğir narsa pastda tursin.
+Приклей планку к спинке сверху, а к ней уши. = Plankani orqa devorning tepasiga, quloqlarni esa plankaga yopiştir.
+Приклей спинку к дну и подопри её сзади двумя рёбрами. = Orqa devorni tubiga yopiştir va orqasidan ikkita qovurğa bilan tirab qöy.
+Прикрути два сервомотора к рёбрам и насади руки на валы. = Ikkita servomotorni qovurğalarga burab mahkamla va qöllarni vallarga kiygiz.
+Прикрути полку к дну и зажимы к спинке. Сдвинь зажимы так, чтобы телефон сидел плотно. = Tokçani tubiga, qisqiçlarni orqa devorga burab mahkamla. Telefon qimirlamasligi uçun qisqiçlarni sur.
+Склей челюсть с зубами, насади на вал пятого мотора и на винт с другой стороны. = Tişli jağni yopiştirib yiğ, bir tomonini beşinçi motor valiga, ikkinçi tomonini vintga kiygiz.
+Сначала проверь походку без телефона, над мягким ковром. = Avval yurişini telefonsiz, yumşoq gilam ustida sinab kör.
+Соедини два бока грудью и четырьмя поперечинами и поставь их на дно. = Ikki yonni kökrak va törtta köndalang plastina bilan birlaştir va tubiga örnat.
+Зажим телефона = Telefon qisqiçi
+Полка для телефона = Telefon tokçasi
+Дно = Tubi
+грудь = kökrak
+# бока = # ta yon
+# поперечины = # ta köndalang plastina
+# челюсти = # ta jağ
+подбородок = iyak
+винт M# = M# vint
+гребень = tojtaroq
+# лапки = # ta panjaça
+планка = planka
+# уха = # ta quloq
+полка = tokça
+# зажима = # ta qisqiç
+# ребра = # ta qovurğa
+смартфон из дома = uydagi smartfon
+в наборе его нет = u töplamda yöq
 Воткни плату в макетку поперёк канавки и приклей макетку под плиту между моторами. = Platani maket platasiga ariqça böylab köndalang tiq va maketni plita ostiga, motorlar orasiga yopiştir.
 макетка = maket platasi
 конденсатор = kondensator
@@ -152,7 +226,6 @@ const UZ_TEXT = `
 Две ноги = Ikki oyoq
 Дворник = Farroş
 подметает стол и пол = stol va polni supuradi
-Девять видов роботов. = Töqqiz xil robot.
 Любого можно перекрасить, увеличить и дать ему другую насадку. = Istalganini böyaş, kattalaştiriş va unga boşqa moslama qöyiş mumkin.
 Держат вес с запасом. = Oğirlikni zaxira bilan kötaradi.
 Держи кнопку. = Tugmani bosib tur.
@@ -1059,7 +1132,7 @@ const uzPhrase = phrasebook(UZ_TEXT, { num: n => n, step: (a, b) => `${b} qadamd
   months: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
   lead: { 'Ты вошёл как': 'Sen kirding:', 'Задания:': 'Topşiriqlar:', 'Учитель:': 'Öqituvçi:', 'Файл отдан на сохранение:': 'Fayl saqlaşga berildi:', 'Удалить робота': 'Robotni öçiriş:', 'Заказ': 'Buyurtma' } });
 // Узбекские слова ребёнка для ответов без ИИ: к тексту добавляются русские, их и ищут правила в idea.js.
-const UZ_HEAR = [[/o.?rgimchak|oyoq/i, 'паук'], [/\bit(ni|ga)?\b|kuchuk/i, 'собака'], [/\bilon/i, 'змея'], [/\bkran/i, 'кран'], [/lunoxod|\boy(da|ga)?\b|kosmos/i, 'луноход'], [/odam|ikki oyoq|shagoxod|raqs/i, 'танец человек'], [/\bjon\b/i, 'джон'], [/vezdexod|qo.?l/i, 'вездеход с рукой'],
+const UZ_HEAR = [[/smartfon|yuradigan telefon|telefon(dan|li)? robot|oyoqli telefon/i, 'смартфон'], [/dinozavr|ajdar/i, 'динозавр'], [/o.?rgimchak|oyoq/i, 'паук'], [/\bit(ni|ga)?\b|kuchuk/i, 'собака'], [/\bilon/i, 'змея'], [/\bkran/i, 'кран'], [/lunoxod|\boy(da|ga)?\b|kosmos/i, 'луноход'], [/odam|ikki oyoq|shagoxod|raqs/i, 'танец человек'], [/\bjon\b/i, 'джон'], [/vezdexod|qo.?l/i, 'вездеход с рукой'],
   [/tez/i, 'быстрее'], [/arzon|narx|qancha turadi/i, 'дешевле цена'], [/yiqil|ag.?dar|barqaror/i, 'падает'], [/kuchli|qiyalik/i, 'сильнее'], [/kvadrat/i, 'квадрат'], [/devor|to.?siq/i, 'программу объезжать стены'], [/hunar|tomosha/i, 'трюк'], [/kubik|\bol(ib(?! kel)|sin)?\b/i, 'кубик взять'], [/doira|yetkaz/i, 'круг'],
   [/\boq(qa)?\b/i, 'белый'], [/qora|grafit/i, 'чёрный'], [/ko.?k|po.?lat/i, 'синий'], [/to.?q sariq|oranj/i, 'оранжевый'], [/fanera|yog.?och/i, 'фанера'], [/supur|tozala|chiqindi|chang/i, 'убирать мусор'], [/gul|o.?simlik|tuvak/i, 'растение горшок'], [/qalam|tashi|yuk|olib kel/i, 'карандаши груз лоток'], [/magnit/i, 'магнит'], [/cho.?mich|ekskavator/i, 'ковш экскаватор'], [/kiradi/i, 'входит']];
 function uzHear(t) { if (typeof window !== 'undefined' && window.LANG === 'en') return enHear(t); return /[a-z]{2}/i.test(t) && !/[а-яё]/i.test(t) ? t + UZ_HEAR.filter(([r]) => r.test(t)).map(x => ' ' + x[1]).join('') : t; }
