@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8">
+<title>Robojon: 12 ta qisqa video</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Robojon: bola robotni öylab topadi va öz qöli bilan yasaydi. 12 ta qisqa video.">
+<meta name="theme-color" content="#1d1f21">
+<meta property="og:title" content="Robojon: 12 ta qisqa video">
+<meta property="og:description" content="Öylab top. Özing yasa!">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://robojon.com/media/p/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="f/golos.css"><link rel="stylesheet" href="media.css">
+</head><body>
+<header><a href="https://robojon.com/"><img src="logo.svg" alt="Robojon" width="159" height="30"></a><h1>Öylab top. <b>Özing yasa!</b></h1></header>
+<main id="grid"></main>
+<footer><a href="https://robojon.com/">robojon.com</a><p>Videolardagi robotlar tasviri sun’iy intellekt yordamida yaratilgan.</p></footer>
+
+<div id="player" role="dialog" aria-modal="true" aria-label="Video" hidden>
+  <div id="stage"></div>
+  <div id="ui">
+    <button id="close" aria-label="Yopiş"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button id="unmute" hidden>Ovozni yoqiş</button>
+    <div id="big" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></div>
+    <div id="bar"><div id="seek" role="slider" tabindex="0" aria-label="Vaqt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div id="row"><span id="num"></span><span id="name"></span><button id="speed" aria-label="Tezlik">x1</button></div></div>
+  </div>
+</div>
+<script src="media.js"></script>
+</body></html>
