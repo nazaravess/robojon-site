@@ -40,7 +40,7 @@ document.addEventListener('input', e => { const i = e.target, d = i.dataset;
 document.addEventListener('change', e => { const d = e.target.dataset; if (e.target.id === 'cabsel') location.hash = e.target.value; else if (d.kid) { S.kid[d.kid] = e.target.checked; save(); } else if (d.on) { S.on[d.on] = e.target.checked; save(); } });
 const clearDraft = f => { f.querySelectorAll('input').forEach(i => delete drafts[i.id]); mem.set('drafts', drafts); };
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, id = Math.max(0, ...S.apps.map(a => a.id)) + 1, v = x => document.getElementById(x).value.trim();
-  if (f.id === 'apply') { const what = [...f.querySelectorAll('input:checked')].map(i => i.value).join(', ') || 'станки не указаны'; const b = f.querySelector('.go'); b.disabled = true; const no = () => { b.disabled = false; toast(t('Не отправилось. Проверьте интернет и попробуйте ещё раз.', 'Yuborilmadi. Internetni tekshirib, qayta urinib ko‘ring.')); }; fetch(NET.url + '/rest/v1/rpc/apply_shop', { method: 'POST', headers: { apikey: NET.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_name: v('f-name'), p_contact: v('f-contact'), p_what: what }) }).then(r => { if (!r.ok) return no(); clearDraft(f); draw(true); toast(t('Заявка у нас. Мы свяжемся с вами.', 'Ariza bizda. Siz bilan bog‘lanamiz.')); }, no); }
+  if (f.id === 'apply') { const what = [...f.querySelectorAll('input:checked')].map(i => i.value).join(', ') || 'станки не указаны'; const b = f.querySelector('.go'); b.disabled = true; const no = () => { b.disabled = false; toast(t('Не отправилось. Проверьте интернет и попробуйте ещё раз.', 'Yuborilmadi. Internetni tekşirib, qayta urinib köring.')); }; fetch(NET.url + '/rest/v1/rpc/apply_shop', { method: 'POST', headers: { apikey: NET.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_name: v('f-name'), p_contact: v('f-contact'), p_what: what }) }).then(r => { if (!r.ok) return no(); clearDraft(f); draw(true); toast(t('Заявка у нас. Мы свяжемся с вами.', 'Ariza bizda. Siz bilan boğlanamiz.')); }, no); }
   if (f.id === 'taskform') { S.tasks.unshift({ name: v('task-name'), till: +v('task-till') || 7 }); clearDraft(f); save(); draw(true); toast('Задание у всей группы.', '#teacher', 'Группа'); }
   if (f.id === 'kitform') { S.apps.push({ id, kind: 'kits', name: 'Кружок «Механика»', what: 'Наборов: ' + (+v('kit-n') || 1), st: 'new' }); clearDraft(f); save(); draw(true); toast(SITE.kitchen ? 'Запрос у координатора.' : 'Это показ: запрос пока никуда не уходит.', '#team-coord', 'Посмотреть'); }
 });
@@ -60,7 +60,7 @@ const SHOTS = [ // по одному кадру на каждый экран и�
 const TALL = { pot: [0.28, 34], arms: [0.4, 60] }; // высоким роботам камера отходит дальше и смотрит выше
 let libs;
 const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
-const loadLibs = () => libs ||= load('lib/three.min.js').then(() => load('js/geo.js?12261820')).then(() => load('js/scene.js?12261820'));
+const loadLibs = () => libs ||= load('lib/three.min.js').then(() => load('js/geo.js?12270213')).then(() => load('js/scene.js?12270213'));
 async function startStage() {
   try { await loadLibs(); await document.fonts?.ready; } catch { return; } // без 3D остаётся картинка
   const canvas = document.getElementById('gl'); if (!canvas || view !== 'home' || stage3d) return;

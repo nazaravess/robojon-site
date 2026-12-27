@@ -2,7 +2,7 @@
 const SITE = {
   name: 'Robojon',
   studio: 'studio/',
-  city: ['Ташкент', 'Toshkent'],
+  city: ['Ташкент', 'Toşkent'],
   term: ['5–7 дней', '5–7 kun'],
   age: 7,
   kitchen: false,

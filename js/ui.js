@@ -6,7 +6,7 @@ const t = (ru, uz) => lang === 'uz' ? uz : lang === 'en' ? EN[ru] ?? ru : ru;
 const pick = a => Array.isArray(a) ? t(a[0], a[1]) : a;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = n => Math.round(n).toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU').replace(/\s/g, '\u00a0');
-const sum = n => num(n) + '\u00a0' + t('сум', 'so‘m');
+const sum = n => num(n) + '\u00a0' + t('сум', 'söm');
 const dec = n => lang === 'en' ? String(n) : String(n).replace('.', ',');
 const day = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }); };
 const P = {

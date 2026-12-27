@@ -1,14 +1,14 @@
 // Один общий заказ на все кабинеты. Восемь шагов из документа архитектуры.
 // Это показ: данные лежат в браузере того, кто открыл страницу, и никуда не уходят.
 const STEPS = [
-  ['Робот придуман', 'Robot o‘ylab topildi', 'Ребёнок и наставник', 'Bola va ustoz', 'child'],
+  ['Робот придуман', 'Robot öylab topildi', 'Ребёнок и наставник', 'Bola va ustoz', 'child'],
   ['Безопасный и прочный?', 'Xavfsiz va mustahkammi?', 'Модератор', 'Moderator', 'team'],
   ['Точная смета и срок', 'Aniq smeta va muddat', 'Координатор', 'Koordinator', 'team'],
-  ['Одобрение и оплата', 'Rozilik va to‘lov', 'Родитель', 'Ota-ona', 'parent'],
+  ['Одобрение и оплата', 'Rozilik va tölov', 'Родитель', 'Ota-ona', 'parent'],
   ['Детали делают', 'Detallar tayyorlanadi', 'Мастерские', 'Ustaxonalar', 'shop'],
-  ['Приёмка и упаковка', 'Qabul va qadoqlash', 'Склад', 'Ombor', 'team'],
-  ['Посылка в пути', 'Jo‘natma yo‘lda', 'Доставка', 'Yetkazib berish', 'team'],
-  ['Робот собран и поехал', 'Robot yig‘ildi va yurdi', 'Ребёнок', 'Bola', 'child'],
+  ['Приёмка и упаковка', 'Qabul va qadoqlaş', 'Склад', 'Ombor', 'team'],
+  ['Посылка в пути', 'Jönatma yölda', 'Доставка', 'Yetkazib beriş', 'team'],
+  ['Робот собран и поехал', 'Robot yiğildi va yurdi', 'Ребёнок', 'Bola', 'child'],
 ];
 const NAMES = { courier: 'Курьер для карандашей', sweeper: 'Подметальщик стола', mover: 'Толкач для кубиков', gardener: 'Садовник к свету', mini: 'Мини-курьер' };
 const fresh = () => ({ v: 2,
@@ -19,7 +19,7 @@ const fresh = () => ({ v: 2,
     { no: 1044, r: 'gardener', nick: 'saturn_9', step: 2, isNew: 1, idea: 'Возит цветок за солнцем, чтобы он не засох', jobs: [] },
     { no: 1046, r: 'mover', nick: 'vint', step: 2, isNew: 1, warn: 'металлическими', idea: 'Стреляет металлическими шариками по банкам', jobs: [] },
     { no: 1045, r: 'mover', nick: 'lola_bot', step: 3, idea: 'Собирает кубики брата в одну кучу', jobs: [] },
-    { no: 1036, r: 'courier', nick: 'zarafshon', step: 6, idea: 'Возит чай бабушке от кухни до дивана', jobs: [{ k: 'l', st: 'done' }, { k: 'p', st: 'done' }] },
+    { no: 1036, r: 'courier', nick: 'zarafşon', step: 6, idea: 'Возит чай бабушке от кухни до дивана', jobs: [{ k: 'l', st: 'done' }, { k: 'p', st: 'done' }] },
     { no: 1040, r: 'mini', nick: 'gayka', step: 5, idea: 'Перевозит бусины для браслетов', jobs: [{ k: 'l', st: 'new' }, { k: 'p', st: 'work' }] },
     { no: 1033, r: 'gardener', nick: 'yulduz', step: 7, idea: 'Возит кактус по подоконнику', jobs: [{ k: 'l', st: 'ok' }, { k: 'p', st: 'ok' }] },
   ],
