@@ -19,7 +19,7 @@ const save = () => { if (S.made || S.chat.length) { const d = JSON.parse(JSON.st
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 let R, est, sim, view = 'idea', sel = -1, undo = [], exp = 0, expT = 0, picked = null, follow = false, tilt = null, downloads = null, msgT = 0, cheap = false, shade = 'mat', cutAt = 50, dims = false, face = 0, touched = false;
 let askOpen = false, askUndo = null, link = 0, liveTab = 'pad', inBot = '', side = 'child', gone = null;
-const SPEAK = window.RobojonNative ? LANG : undefined; // язык голоса понимает только наше приложение
+const SPEAK = window.RobojonNative ? LANG : undefined; // язык голоса понимает только наше приложение; вслух читаем по старому письму, новое голоса телефонов ещё не знают
 let sample = null, dict = null, tts = null, busy = null, draft = '', guess = '', listening = false, byVoice = false, demoT = 0, demoOn = false, thumbs = {};
 
 /* ---------- сцена ---------- */
@@ -249,7 +249,7 @@ const PANEL = {
     return `<div class="col home"><button class="go big1" data-a="newbot"><svg viewBox="0 0 24 24" aria-hidden="true">${icon.idea}</svg><span>Придумать нового робота<small>Расскажи голосом или напиши</small></span></button>${window.Cloud?.tasks?.() || ''}
     ${L.length || gone ? `<h3>Мои роботы</h3><div class="bots">${gone ? `<p class="tip undo">Робот «${esc(gone.x.d.name)}» удалён. <button class="ghost" data-a="undel">Вернуть</button></p>` : ''}${L.map(p => { const d = p.d, st = d.order === 'ok' ? TRACKN[d.track | 0] : d.made ? ORDER[d.order] || ORDER.none : 'идея'; return `<div class="bot"><button class="open" data-open="${esc(p.id)}"><img alt="" src="${pic(d)}"><b>${esc(d.name || 'Робот')}</b><small>${st}</small></button><button class="x" data-del="${esc(p.id)}" aria-label="Удалить робота ${esc(d.name || '')}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`; }).join('')}</div>` : ''}
     <h3>Взять готового и переделать</h3><p class="note">Девять видов роботов. Любого можно перекрасить, увеличить и дать ему другую насадку.</p><div class="bots">${READY.map((r, i) => `<div class="bot"><button class="open" data-ready="${i}"><img alt="" src="${pic(cfgRow(r))}"><b>${r[0]}</b><small>${r[6]}</small></button></div>`).join('')}</div>
-    <h3>Язык</h3>${seg('lang', [['ru', 'Русский'], ['uz', 'O‘zbekcha'], ['en', 'English']], LANG)}<h3>Как показывать</h3>${seg('simple', [['1', 'Просто'], ['0', 'Подробно']], store.simple ? '1' : '0')}<p class="note">${store.simple ? 'Главное без лишних чисел, крупные блоки.' : 'Все числа, размеры, вид «рентген», код для платы и файлы.'} Переключить можно в любой момент, робот не изменится.</p>
+    <h3>Язык</h3>${seg('lang', [['ru', 'Русский'], ['uz', 'Özbekça'], ['en', 'English']], LANG)}<h3>Как показывать</h3>${seg('simple', [['1', 'Просто'], ['0', 'Подробно']], store.simple ? '1' : '0')}<p class="note">${store.simple ? 'Главное без лишних чисел, крупные блоки.' : 'Все числа, размеры, вид «рентген», код для платы и файлы.'} Переключить можно в любой момент, робот не изменится.</p>
     <h3>Готовые программы</h3>${seg('lesson', [['0', 'Показывать'], ['1', 'Спрятать для урока']], store.lesson ? '1' : '0')}
     <p class="note links"><a href="https://robojon.com/privacy/" target="_blank" rel="noopener">Что мы храним</a><a href="https://robojon.com/privacy/#udalit" target="_blank" rel="noopener">Удалить данные</a></p></div>`;
   },
@@ -387,7 +387,7 @@ async function sendAsk() {
   const chg = r.set && Object.keys(r.set).some(k => r.set[k] !== S[k]), np = r.prog && JSON.stringify(r.prog) !== JSON.stringify(S.prog);
   if (chg || np) { save(); stopRun(); if (np) { remember(); S.prog = r.prog; S.made = true; if (S.mode === 'code') S.mode = 'prog'; } if (chg) { const k = S.kind; Object.assign(S, r.set); if (S.kind !== k && !np) kindProg(); change(); } askUndo = was; if (riding()) resetSim(); tools(); }
   S.ask.push({ who: 'ai', text: r.say, ...(r.id ? { id: r.id } : {}) }); if (S.ask.length > 20) S.ask.splice(0, S.ask.length - 20); draw();
-  if ((spoken || store.simple) && store.voice && tts) tts.speak(tr(r.say), SPEAK).catch(() => {});
+  if ((spoken || store.simple) && store.voice && tts) tts.speak(oldUz(tr(r.say)), SPEAK).catch(() => {});
 }
 const OFF = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
 async function sendIdea() { if (askOpen) return sendAsk();
@@ -395,7 +395,7 @@ async function sendIdea() { if (askOpen) return sendAsk();
   try { r = sample ? await askAI(sample, S.chat, ctl.signal) : plainReply(S.chat); }
   catch (e) { if (ctl.signal.aborted) return; if (OFF.includes(e?.code)) sample = null; r = plainReply(S.chat); if (e?.note) r.say = e.note + ' ' + r.say; if (e?.code === 'rate_limited') r.say = 'ИИ сейчас занят, отвечаю без него. ' + r.say; }
   if (busy !== ctl) return; busy = null; answer(r); chatDraw();
-  if ((spoken || store.simple) && store.voice && tts) tts.speak(tr(r.say), SPEAK).catch(() => {});
+  if ((spoken || store.simple) && store.voice && tts) tts.speak(oldUz(tr(r.say)), SPEAK).catch(() => {});
 }
 function answer(r) { S.chat.push({ who: 'ai', text: r.say, opts: !!r.options, ...(r.id ? { id: r.id } : {}) }); if (S.chat.length > 40) S.chat.splice(0, S.chat.length - 40); if (r.options) { S.options = r.options; take(r.options[0]); } }
 // у нового вида своё первое задание, но только если программа ещё не своя
