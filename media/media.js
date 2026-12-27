@@ -1,18 +1,39 @@
 'use strict';
 // Хостинг принимает от выкладки только список типов, mp4 в нём пока нет. Когда новый obnovit.php встанет на место: EXT='.mp4', BLOB=false.
 const EXT = '.mp4.txt', BLOB = true;
-const NAMES = ['Yuradigan telefon', 'Yana telefondami?', 'Kelajak kasbi', 'Rasmdan robotgaça', 'Oşxonada örgimçak', 'Robot kuçuk',
-  'Hammasi bir joyda', 'Eng zör sovğa', 'Marsdagi robot', 'Nega yiqildi?', 'Bitta tugma', 'Robot yordamçi'];
-const N = NAMES.length, SPEEDS = [1, 1.5, 2], $ = id => document.getElementById(id);
-const id = i => String(i + 1).padStart(2, '0'), mod = i => ((i % N) + N) % N;
+const T = {
+  uz: { dir: '', title: 'Robojon: qisqa video', slogan: ['Öylab top.', 'Özing yasa!'], note: 'Videolardagi robotlar tasviri sun’iy intellekt yordamida yaratilgan.', close: 'Yopiş', sound: 'Ovozni yoqiş', speed: 'Tezlik', time: 'Vaqt', fail: 'Video yuklanmadi. Qayta uriniş uçun bosing', dot: ',',
+    names: ['Robojon: robot yaratiş platformasi', 'Yuradigan telefon', 'Yana telefondami?', 'Kelajak kasbi', 'Rasmdan robotgaça', 'Oşxonada örgimçak', 'Robot kuçuk', 'Hammasi bir joyda', 'Eng zör sovğa', 'Marsdagi robot', 'Nega yiqildi?', 'Bitta tugma', 'Robot yordamçi'] },
+  ru: { dir: 'ru/', title: 'Robojon: короткие ролики', slogan: ['Придумай робота.', 'Собери его сам!'], note: 'Роботы в роликах нарисованы с помощью искусственного интеллекта.', close: 'Закрыть', sound: 'Включить звук', speed: 'Скорость', time: 'Время', fail: 'Ролик не загрузился. Нажмите, чтобы попробовать ещё раз', dot: ',',
+    names: ['Robojon: платформа для создания роботов', 'Ходячий телефон', 'Опять в телефоне?', 'Профессия будущего', 'От рисунка до робота', 'Паук на кухне', 'Робот-щенок', 'Всё в одном месте', 'Лучший подарок', 'Робот на Марсе', 'Почему он упал?', 'Одна кнопка', 'Робот-помощник'] },
+  en: { dir: 'en/', title: 'Robojon: short videos', slogan: ['Imagine it.', 'Build it!'], note: 'The robots in these videos were created with AI.', close: 'Close', sound: 'Turn on sound', speed: 'Speed', time: 'Time', fail: 'The video did not load. Tap to try again', dot: '.',
+    names: ['Robojon: the platform for creating robots', 'The walking phone', 'On the phone again?', 'A job of the future', 'From sketch to robot', 'Spider in the kitchen', 'Robot puppy', 'All in one place', 'The best gift', 'Robot on Mars', 'Why did it fall?', 'One button', 'Robot helper'] },
+};
+// язык: из ссылки (?lang=ru), потом прошлый выбор, иначе узбекский
+let lang = new URLSearchParams(location.search).get('lang'); if (!T[lang]) try { lang = localStorage.getItem('robojon-media-lang'); } catch {} if (!T[lang]) lang = 'uz';
+const N = 13, SPEEDS = [1, 1.5, 2], $ = id => document.getElementById(id);
+const id = i => String(i).padStart(2, '0'), mod = i => ((i % N) + N) % N;
 const grid = $('grid'), player = $('player'), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-NAMES.forEach((n, i) => {
-  const b = document.createElement('button'); b.className = 'card';
-  b.innerHTML = `<img src="p/${id(i)}.webp" alt="" width="720" height="1280"${i > 3 ? ' loading="lazy"' : ''}><span></span>`;
-  b.lastChild.textContent = n; b.onclick = () => open(i); grid.append(b);
-});
+for (let i = 0; i < N; i++) {
+  const b = document.createElement('button'); b.className = i ? 'card' : 'card wide';
+  b.innerHTML = `<img src="p/${i ? id(i) : '00w'}.webp" alt="" width="${i ? 720 : 1080}" height="${i ? 1280 : 760}"${i > 4 ? ' loading="lazy"' : ''}><span></span>`;
+  b.onclick = () => open(i); grid.append(b);
+}
+function words() {
+  const t = T[lang]; document.documentElement.lang = lang; document.title = t.title;
+  $('slogan').innerHTML = `${t.slogan[0]} <b>${t.slogan[1]}</b>`; $('note').textContent = t.note; $('unmute').textContent = t.sound;
+  $('close').setAttribute('aria-label', t.close); $('speed').setAttribute('aria-label', t.speed); $('seek').setAttribute('aria-label', t.time);
+  [...grid.children].forEach((b, i) => b.lastChild.textContent = t.names[i]);
+  document.querySelectorAll('#langs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang)); document.querySelectorAll('.slide').forEach(s => s.dataset.fail = t.fail);
+}
+$('langs').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.l === lang) return; lang = b.dataset.l;
+  try { localStorage.setItem('robojon-media-lang', lang); } catch {} history.replaceState(history.state, '', `${location.pathname}?lang=${lang}`);
+  files.forEach(p => p.then(URL.revokeObjectURL, () => {})); files.clear(); words();
+};
 
+// ролик 00 о платформе стоит первым на всю ширину, дальше серия 01–12
 // три слайда: прошлый, текущий, следующий; при листании меняются ролями
 const slides = [0, 1, 2].map(() => {
   const el = document.createElement('div'), img = new Image(), v = document.createElement('video');
@@ -21,13 +42,15 @@ const slides = [0, 1, 2].map(() => {
   v.addEventListener('playing', () => el.classList.add('on')); v.addEventListener('ended', () => s === slides[1] && go(1));
   v.addEventListener('timeupdate', () => s === slides[1] && paint()); return s;
 });
+words();
 let cur = 0, speed = 0, opened = false, paused = false, busy = false, muted = false;
 
 const files = new Map(); // номер ролика → обещание адреса
 function src(i) {
-  if (!BLOB) return Promise.resolve(`v/${id(i)}${EXT}`);
+  if (!BLOB) return Promise.resolve(`v/${T[lang].dir}${id(i)}${EXT}`);
   if (!files.has(i)) {
-    const p = fetch(`v/${id(i)}${EXT}`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); })
+    const get = d => fetch(`v/${d}${id(i)}${EXT}`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); });
+    const p = get(T[lang].dir).catch(e => T[lang].dir ? get('') : Promise.reject(e)) // нет на этом языке: узбекский
       .then(b => URL.createObjectURL(new Blob([b], { type: 'video/mp4' })));
     p.catch(() => files.delete(i)); files.set(i, p);
   }
@@ -57,7 +80,7 @@ function place(dy = 0, ms = 0) {
   slides.forEach((s, k) => { s.el.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.8,.3,1)` : 'none'; s.el.style.transform = `translateY(calc(${(k - 1) * 100}% + ${dy}px))`; });
 }
 function show() {
-  place(); $('num').textContent = `${cur + 1}/${N}`; $('name').textContent = NAMES[cur]; pause(false); paint();
+  place(); $('num').textContent = `${cur + 1}/${N}`; $('name').textContent = T[lang].names[cur]; pause(false); paint();
   put(slides[1], cur); play();
   slides[1].ready.then(() => { if (!opened) return; put(slides[2], mod(cur + 1)); slides[2].ready.then(() => opened && put(slides[0], mod(cur - 1))); });
   history.replaceState(history.state, '', '#' + (cur + 1));
@@ -85,12 +108,12 @@ function shut() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   grid.children[cur].focus({ preventScroll: true }); grid.children[cur].scrollIntoView({ block: 'nearest' });
 }
-const back = () => history.state && history.state.p ? history.back() : (shut(), history.replaceState(null, '', location.pathname));
+const back = () => history.state && history.state.p ? history.back() : (shut(), history.replaceState(null, '', location.pathname + location.search));
 addEventListener('popstate', shut);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && opened && fs) back(); fs = !!document.fullscreenElement; });
 let fs = false;
 
-function speedText() { $('speed').textContent = 'x' + String(SPEEDS[speed]).replace('.', ','); $('speed').classList.toggle('fast', speed > 0); }
+function speedText() { $('speed').textContent = 'x' + String(SPEEDS[speed]).replace('.', T[lang].dot); $('speed').classList.toggle('fast', speed > 0); }
 $('speed').onclick = () => { speed = (speed + 1) % SPEEDS.length; speedText(); slides.forEach(s => rate(s.v)); };
 $('close').onclick = back;
 $('unmute').onclick = () => { muted = false; $('unmute').hidden = true; slides.forEach(s => s.v.muted = false); play(); };
@@ -118,4 +141,4 @@ addEventListener('keydown', e => {
   e.preventDefault();
 });
 document.addEventListener('visibilitychange', () => { if (opened && !paused) document.hidden ? slides[1].v.pause() : play(); });
-if (/^#([1-9]|1[0-2])$/.test(location.hash)) { const i = +location.hash.slice(1) - 1; history.replaceState(null, '', location.pathname); grid.children[i].scrollIntoView({ block: 'center' }); }
+if (/^#([1-9]|1[0-3])$/.test(location.hash)) { const i = +location.hash.slice(1) - 1; history.replaceState(null, '', location.pathname + location.search); grid.children[i].scrollIntoView({ block: 'center' }); }
