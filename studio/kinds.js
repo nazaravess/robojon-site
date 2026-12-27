@@ -163,7 +163,7 @@ function craneGear(cfg, z3, paint, add) {
   const top = zT + 14, down = 26 + (cfg.tool === 'magnet' ? 13 : 20) - z3, up = zT - 34; let hold = [reach, 13, 0];
   const animate = s => { const e = ease(s.low), z = up + (down - up) * e, a = hump(s.trick) * Math.sin(s.trick * Math.PI * 2) * 1.5; tw.rotation.z = a; hk.position.set(len - 8, 0, z); rope.position.set(len - 8, 0, (z + top) / 2); rope.scale.y = Math.max(1, top - z); drum.rotation.y = z * 0.12; hold = [x0 + (len - 8) * Math.cos(a), z3 + z - (cfg.tool === 'magnet' ? 26 : 33), (len - 8) * Math.sin(a)]; };
   animate({ low: 0, trick: -1 });
-  return { P, fl, reach, animate, hold: () => hold, zoom: 1.6, mid: 76, buy: [['Сервомоторы SG90, 2 шт.', 2 * SERVO.price, 'ad'], [TOOLS[cfg.tool].name + ', верёвка, ролик, гайки', cfg.tool === 'magnet' ? 40000 : 12000, 'est']] };
+  return { P, fl, reach, animate, hold: () => hold, zoom: 1.6, mid: 76, buy: [['Сервомоторы SG90, 2 шт.', 2 * SERVO.price, 'ad'], [TOOLS[cfg.tool].name + ', верёвка, ролик, гайки', cfg.tool === 'magnet' ? COST.magnet : COST.hook, 'est']] };
 }
 
 /* ---------- паук ---------- */
@@ -357,7 +357,7 @@ function makeSnake(cfg) {
   const animate = s => { const w = hump(s.trick), A = 0.42 + 0.2 * s.amp, k = (s.gr - s.gl) * 0.0022 * s.amp + w * 5.2 / Lt, th = q => A * (1 - w) * Math.sin(2 * Math.PI * (q + s.ph) / lam) + k * q; let x = 0, y = 0, q = Lt / 2; const pos = [];
     for (const l of len) { let a = 0; for (let j = 0; j < 4; j++) { const t = th(q - l / 8); x -= Math.cos(t) * l / 8; y -= Math.sin(t) * l / 8; if (j === 1) a = [x, y]; x -= Math.cos(t) * l / 8; y -= Math.sin(t) * l / 8; q -= l / 4; } pos.push([(a[0] + a[0]) / 2, a[1], th(q + l / 2)]); }
     const mx = pos.reduce((a, p) => a + p[0], 0) / M, my = pos.reduce((a, p) => a + p[1], 0) / M; pos.forEach(([a, b, t], i) => mods[i].forEach(o => { o.position.x = a - mx; o.position.y = b - my; o.rotation.z = t; })); spin.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / 12; }); if (flag) flag.rotation.z = 0.25 * Math.sin(s.t * 5); };
-  return done(K, { plateZ: zp, xF: Lt / 2 - 20, cx: -Lt / 2 + 20, half: 43, front: Lt / 2 + 12, nose: Lt / 2 + 14, tail: Lt / 2, hw: 43, halfT: 52, vmax: 95 + n * 5, servo: true, legs: 0, joints: M - 1, lieS: 0.5, pull: () => 2.4, zoom: 1.18 + (n - 3) * 0.16, mid: -18, buy: servoBuy(M - 1).concat([[lamp ? 'Фонарь-светодиод' : 'Флажок и стойка', lamp ? 5000 : 3000, 'est']]), animate });
+  return done(K, { plateZ: zp, xF: Lt / 2 - 20, cx: -Lt / 2 + 20, half: 43, front: Lt / 2 + 12, nose: Lt / 2 + 14, tail: Lt / 2, hw: 43, halfT: 52, vmax: 95 + n * 5, servo: true, legs: 0, joints: M - 1, lieS: 0.5, pull: () => 2.4, zoom: 1.18 + (n - 3) * 0.16, mid: -18, buy: servoBuy(M - 1).concat([[lamp ? 'Фонарь-светодиод' : 'Флажок и стойка', lamp ? COST.lamp : COST.flag, 'est']]), animate });
 }
 
 /* ---------- луноход ---------- */
@@ -384,7 +384,7 @@ function makeMoon(cfg) {
   const kg0 = 0.06, wmax = 100 / 60 * 2 * Math.PI, half = yw;
   const animate = s => { const w = hump(s.trick); wo.children.forEach((o, i) => { o.rotation.y = (i % 2 ? s.R : s.L) / r; }); if (gad) gad.animate(s); if (dish) { dish.rotation.z = w * Math.sin(s.trick * Math.PI * 2) * 2.4 + 0.15 * Math.sin(s.t * 0.8); pan.rotation.set(0.42 * w * Math.sin(s.trick * 9), -0.3 * (1 - w), 0); } };
   const R = done(K, { cargo, plateZ: zb, xF: X, cx: -X, half, front: 90, nose: Math.max(92, X + r), tail: Math.max(84, X + r), hw: 60, halfT: yw + W.w / 2, r, vmax: 0.85 * wmax * r, pull: kg => 6 * kg0 / (r / 1000) / (kg * 9.81 * 0.224), zoom: 1.4 + (r - 32) * 0.012, mid: 22 + (r - 32) * 0.6 + (cfg.tool === 'pot' ? 26 : 0),
-    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], ['Макетка на 170 точек и конденсатор', COST.board, 'est'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', 45000, 'est']] : []), ...(gad ? gad.buy : [])], animate });
+    buy: [['Моторы N20 с редуктором, 6 шт.', 6 * COST.n20, 'ad'], ['Плата моторов TB6612', COST.tb6612, 'ad'], ['Макетка на 170 точек и конденсатор', COST.board, 'est'], W.printed ? ['Резиновые кольца на колёса, 6 шт.', 6 * COST.ring, 'est'] : ['Колёса Ø65, 6 шт.', 6 * COST.wheel, 'ad'], ...(cfg.tool === 'panel' ? [['Солнечная панель и мачта', COST.panel, 'est']] : []), ...(gad ? gad.buy : [])], animate });
   R.W = W; if (gad?.eye) R.eye = () => gad.eye(20, D.z3); return R;
 }
 

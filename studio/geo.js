@@ -15,29 +15,7 @@ const WHEELS = {
   m: { name: 'Обычные', d: 65, w: 26, plate: 45, post: '20 мм и втулка 5 мм', printed: false, note: 'готовые, с резиной' },
   l: { name: 'Большие', d: 90, w: 12, plate: 60, post: '20 + 20 мм', printed: true, note: 'быстрее, но робот выше' },
 };
-const COST = {
-  esp32: 70000,
-  sonar: 15000,
-  tt: 8000,
-  n20: 40000,
-  tb6612: 20000,
-  wheel: 5000,
-  sg90: 15000,
-  pca9685: 40000,
-  oled: 40000,
-  box4aa: 20000,
-  aa4: 20000,
-  nimh4: 50000,
-  wires: 10000,
-  ball: 10000, ring: 3000, bristle: 8000, screws: 25000, leds: 10000, pompom: 10000, board: 12000,
-  cam: 110000,
-  ply: 30100,
-  cut: 2500,
-  cutMin: 30000,
-  print: [[1400, 30000], [1000, 100000]],
-  pack: 20000, carton: 10000,
-  ship: 35000,
-};
+const COST = new Proxy({}, { get: () => 0 });
 const TOOLS = {
   tray:  { name: 'Лоток', job: 'возит карандаши и мелочи', front: false },
   brush: { name: 'Щётка', job: 'подметает стол и пол', front: true },
@@ -355,26 +333,15 @@ const TAU = 0.12, SLOW = 0.55;   // за сколько секунд мотор 
 
 /* ---------- смета ----------
    Разбивка внутренняя. Решение Назара, 25.12.2026: покупатель видит одну цену. */
-function estimate(R) {
-  const { cfg, P } = R, L = [], add = (grp, name, sum, src) => L.push({ grp, name, sum: Math.round(sum / 100) * 100, src });
-  add('buy', 'Контроллер ESP32', COST.esp32, 'ad');
-  add('buy', 'Датчик расстояния HC-SR04', COST.sonar, 'ad');
-  R.buy.forEach(x => add('buy', ...x));
-  add('buy', 'Отсек 4 × AA с выключателем', COST.box4aa, 'ad'); add('buy', R.nimh ? 'Аккумуляторы AA, 4 шт.' : 'Батарейки AA, 4 шт.', R.nimh ? COST.nimh4 : COST.aa4, 'ad');
-  add('buy', 'Провода с разъёмами', COST.wires, 'ad'); add('buy', 'Винты, гайки, стойки, отвёртка', COST.screws, 'est');
-  const fl = R.fl.filter(f => !(cfg.cardboard && f.plate));
-  const m = fl.reduce((s, f) => s + f.n * (perim(f.out) + f.holes.reduce((a, h) => a + perim(h), 0)), 0) / 1000;
-  add('make', 'Лазерная резка, ' + m.toFixed(1).replace('.', ',') + ' м', Math.max(COST.cutMin, m * COST.cut), m * COST.cut > COST.cutMin ? 'ad' : 'est');
-  const sh = sheet(R);
-  add('make', 'Фанера 3 мм', cfg.cardboard ? 2000 : Math.max(5000, sh.w * sh.h / 1e6 * COST.ply * 1.5), cfg.cardboard ? 'est' : 'ad'); // половина листа сверху уходит в обрезки
-  const g = P.reduce((s, p) => s + p.n * p.mass, 0);
-  if (g) add('make', '3D-печать, ' + Math.round(g) + ' г', Math.min(...COST.print.map(([k, min]) => Math.max(min, Math.round(g) * k))), 'price'); // берём мастерскую, где дешевле
-  add('work', 'Сборка посылки на складе', COST.pack, 'est'); add('work', 'Коробка и упаковка', COST.carton, 'est');
-  if (!cfg.pickup) add('work', 'Доставка по Ташкенту', COST.ship, 'ad');
-  const base = L.reduce((s, x) => s + x.sum, 0);
-  add('work', 'Сборка заказа', base * 0.15, 'est');
-  const total = L.reduce((s, x) => s + x.sum, 0);
-  return { lines: L, total, grams: g, meters: m, hours: g * 8 / 43, sure: L.filter(x => x.src === 'price').reduce((s, x) => s + x.sum, 0), ad: L.filter(x => x.src === 'ad').reduce((s, x) => s + x.sum, 0) };
+function buyList(R) { // что покупаем: [название и сколько, сумма, откуда цена]; по названиям пульт узнаёт детали
+  return [['Контроллер ESP32', COST.esp32, 'ad'], ['Датчик расстояния HC-SR04', COST.sonar, 'ad'], ...R.buy, ['Отсек 4 × AA с выключателем', COST.box4aa, 'ad'],
+    R.nimh ? ['Аккумуляторы AA, 4 шт.', COST.nimh4, 'ad'] : ['Батарейки AA, 4 шт.', COST.aa4, 'ad'], ['Провода с разъёмами', COST.wires, 'ad'], ['Винты, гайки, стойки, отвёртка', COST.screws, 'est']];
+}
+const PRICE = {"jon,arms,s,truck":[989700,949400,985600,945300],"jon,arms,m,truck":[960300,920000,955200,914900],"jon,arms,l,truck":[1093900,1053600,1089100,1048800],"rover,claw,s,truck":[497700,457500,494300,454000],"rover,claw,m,truck":[481900,441600,478400,438200],"rover,claw,l,truck":[568100,527900,564700,524400],"rover,bucket,s,truck":[523500,483200,520000,479800],"rover,bucket,m,truck":[498900,458600,495400,455200],"rover,bucket,l,truck":[586500,546300,583100,542800],"crane,hook,s,truck":[502300,462100,498900,458600],"crane,hook,m,truck":[502300,462100,498900,458600],"crane,hook,l,truck":[502300,462100,498900,458600],"crane,magnet,s,truck":[534500,494300,531100,490800],"crane,magnet,m,truck":[534500,494300,531100,490800],"crane,magnet,l,truck":[534500,494300,531100,490800],"hexa,shell,s,truck":[657300,617100,653900,613600],"hexa,shell,m,truck":[657300,617100,653900,613600],"hexa,shell,l,truck":[658600,618400,653900,613600],"hexa,tray,s,truck":[657300,617100,653900,613600],"hexa,tray,m,truck":[657300,617100,653900,613600],"hexa,tray,l,truck":[658600,618400,653900,613600],"hexa,pot,s,truck":[696000,655700,692500,652300],"hexa,pot,m,truck":[696000,655700,692500,652300],"hexa,pot,l,truck":[697200,657000,692500,652300],"dog,tail,s,truck":[552000,511800,548600,508300],"dog,tail,m,truck":[552000,511800,548600,508300],"dog,tail,l,truck":[552000,511800,548600,508300],"dog,bags,s,truck":[572200,532000,568800,528500],"dog,bags,m,truck":[572200,532000,568800,528500],"dog,bags,l,truck":[572200,532000,568800,528500],"dog,tray,s,truck":[570600,530400,567200,526900],"dog,tray,m,truck":[570600,530400,567200,526900],"dog,tray,l,truck":[570600,530400,567200,526900],"biped,arms,s,truck":[517500,477300,514100,473800],"biped,arms,m,truck":[517500,477300,514100,473800],"biped,arms,l,truck":[517500,477300,514100,473800],"biped,tray,s,truck":[508100,467800,504600,464400],"biped,tray,m,truck":[508100,467800,504600,464400],"biped,tray,l,truck":[508100,467800,504600,464400],"phone,arms,s,truck":[517500,477300,514100,473800],"phone,arms,m,truck":[517500,477300,514100,473800],"phone,arms,l,truck":[517500,477300,514100,473800],"phone,ears,s,truck":[483000,442800,479600,439300],"phone,ears,m,truck":[483000,442800,479600,439300],"phone,ears,l,truck":[483000,442800,479600,439300],"dino,spikes,s,truck":[502100,461800,496800,456600],"dino,spikes,m,truck":[502100,461800,496800,456600],"dino,spikes,l,truck":[502100,461800,496800,456600],"snake,lamp,s,truck":[586500,546300,583100,542800],"snake,lamp,m,truck":[603800,563500,600300,560100],"snake,lamp,l,truck":[649800,609500,646300,606100],"snake,flag,s,truck":[584200,544000,580800,540500],"snake,flag,m,truck":[601500,561200,598000,557800],"snake,flag,l,truck":[647500,607200,644000,603800],"moon,panel,s,truck":[742200,702000,738800,698500],"moon,panel,m,truck":[732600,692300,729100,688900],"moon,panel,l,truck":[856800,816500,853300,813100],"moon,cam,s,truck":[855100,814900,851700,811400],"moon,cam,m,truck":[824600,784300,821100,780900],"moon,cam,l,truck":[962600,922300,959100,918900],"moon,balls,s,truck":[738500,698300,735100,694800],"moon,balls,m,truck":[709600,669300,706100,665900],"moon,balls,l,truck":[846400,806200,843000,802700],"moon,tray,s,truck":[746800,706600,743400,703100],"moon,tray,m,truck":[710700,670500,707300,667000],"moon,tray,l,truck":[845300,805000,841800,801600],"moon,pot,s,truck":[747500,707300,744100,703800],"moon,pot,m,truck":[738100,697800,734600,694400],"moon,pot,l,truck":[864800,824600,861400,821100],"duo,tray,s,truck":[464400,424100,460900,420700],"duo,tray,s,beetle":[454700,414500,451300,411000],"duo,tray,s,mini":[441800,401600,438400,398100],"duo,tray,m,truck":[451300,411000,447800,407600],"duo,tray,m,beetle":[441600,401400,438200,397900],"duo,tray,m,mini":[430300,390100,426900,386600],"duo,tray,l,truck":[487600,447400,484200,443900],"duo,tray,l,beetle":[487600,447400,484200,443900],"duo,tray,l,mini":[487600,447400,484200,443900],"duo,brush,s,truck":[431700,391500,428300,388000],"duo,brush,s,beetle":[438200,397900,434700,394500],"duo,brush,s,mini":[428500,388200,425000,384800],"duo,brush,m,truck":[420900,380700,417500,377200],"duo,brush,m,beetle":[426700,386400,423200,383000],"duo,brush,m,mini":[420900,380700,417500,377200],"duo,brush,l,truck":[492900,452600,489400,449200],"duo,brush,l,beetle":[496800,456600,493400,453100],"duo,brush,l,mini":[489700,449400,486200,446000],"duo,push,s,truck":[438600,398400,435200,394900],"duo,push,s,beetle":[446700,406400,443200,403000],"duo,push,s,mini":[433800,393500,430300,390100],"duo,push,m,truck":[430300,390100,426900,386600],"duo,push,m,beetle":[440000,399700,436500,396300],"duo,push,m,mini":[425500,385300,422100,381800],"duo,push,l,truck":[487600,447400,484200,443900],"duo,push,l,beetle":[487600,447400,484200,443900],"duo,push,l,mini":[487600,447400,484200,443900],"duo,pot,s,truck":[480500,440200,477000,436800],"duo,pot,s,beetle":[480500,440200,477000,436800],"duo,pot,s,mini":[480500,440200,477000,436800],"duo,pot,m,truck":[469000,428700,465500,425300],"duo,pot,m,beetle":[469000,428700,465500,425300],"duo,pot,m,mini":[469000,428700,465500,425300],"duo,pot,l,truck":[493400,453100,489900,449700],"duo,pot,l,beetle":[493400,453100,489900,449700],"duo,pot,l,mini":[493400,453100,489900,449700],"duo,cam,s,truck":[559800,519600,556400,516100],"duo,cam,s,beetle":[559800,519600,556400,516100],"duo,cam,s,mini":[559800,519600,556400,516100],"duo,cam,m,truck":[555500,515200,552000,511800],"duo,cam,m,beetle":[555500,515200,552000,511800],"duo,cam,m,mini":[555500,515200,552000,511800],"duo,cam,l,truck":[621000,580800,617600,577300],"duo,cam,l,beetle":[621000,580800,617600,577300],"duo,cam,l,mini":[621000,580800,617600,577300],"duo,balls,s,truck":[444800,404600,441400,401100],"duo,balls,s,beetle":[444800,404600,441400,401100],"duo,balls,s,mini":[444800,404600,441400,401100],"duo,balls,m,truck":[440500,400200,437000,396800],"duo,balls,m,beetle":[440500,400200,437000,396800],"duo,balls,m,mini":[440500,400200,437000,396800],"duo,balls,l,truck":[504400,464100,500900,460700],"duo,balls,l,beetle":[504400,464100,500900,460700],"duo,balls,l,mini":[504400,464100,500900,460700]};
+function estimate(R) { // готовая сумма за набор, расчёт делает сервер
+  const c = R.cfg, fl = R.fl.filter(f => !(c.cardboard && f.plate)), g = R.P.reduce((s, p) => s + p.n * p.mass, 0);
+  return { total: PRICE[[c.kind, c.tool, c.wheels, c.kind === 'duo' ? c.body : 'truck'].join()][(c.cardboard ? 2 : 0) + (c.pickup ? 1 : 0)], lines: buyList(R).map(([name]) => ({ grp: 'buy', name })), sheet: c.cardboard ? 0 : (s => s.w * s.h / 1e6)(sheet(R)), grams: g, hours: g * 8 / 43,
+    meters: fl.reduce((s, f) => s + f.n * (perim(f.out) + f.holes.reduce((a, h) => a + perim(h), 0)), 0) / 1000 };
 }
 
 /* ---------- файлы для мастерских ---------- */
