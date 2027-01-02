@@ -2,29 +2,39 @@
 // Хостинг принимает от выкладки только список типов, mp4 в нём пока нет. Когда новый obnovit.php встанет на место: EXT='.mp4', BLOB=false.
 const EXT = '.mp4.txt', BLOB = true;
 const T = {
-  uz: { dir: '', title: 'Robojon: qisqa video', slogan: ['Öylab top.', 'Özing yasa!'], note: 'Videolardagi robotlar tasviri sun’iy intellekt yordamida yaratilgan.', close: 'Yopiş', sound: 'Ovozni yoqiş', speed: 'Tezlik', time: 'Vaqt', fail: 'Video yuklanmadi. Qayta uriniş uçun bosing', dot: ',',
-    names: ['Robojon: robot yaratiş platformasi', 'Yuradigan telefon', 'Yana telefondami?', 'Kelajak kasbi', 'Rasmdan robotgaça', 'Oşxonada örgimçak', 'Robot kuçuk', 'Hammasi bir joyda', 'Eng zör sovğa', 'Marsdagi robot', 'Nega yiqildi?', 'Bitta tugma', 'Robot yordamçi'] },
-  ru: { dir: 'ru/', title: 'Robojon: короткие ролики', slogan: ['Придумай робота.', 'Собери его сам!'], note: 'Роботы в роликах нарисованы с помощью искусственного интеллекта.', close: 'Закрыть', sound: 'Включить звук', speed: 'Скорость', time: 'Время', fail: 'Ролик не загрузился. Нажмите, чтобы попробовать ещё раз', dot: ',',
-    names: ['Robojon: платформа для создания роботов', 'Ходячий телефон', 'Опять в телефоне?', 'Профессия будущего', 'От рисунка до робота', 'Паук на кухне', 'Робот-щенок', 'Всё в одном месте', 'Лучший подарок', 'Робот на Марсе', 'Почему он упал?', 'Одна кнопка', 'Робот-помощник'] },
-  en: { dir: 'en/', title: 'Robojon: short videos', slogan: ['Imagine it.', 'Build it!'], note: 'The robots in these videos were created with AI.', close: 'Close', sound: 'Turn on sound', speed: 'Speed', time: 'Time', fail: 'The video did not load. Tap to try again', dot: '.',
-    names: ['Robojon: the platform for creating robots', 'The walking phone', 'On the phone again?', 'A job of the future', 'From sketch to robot', 'Spider in the kitchen', 'Robot puppy', 'All in one place', 'The best gift', 'Robot on Mars', 'Why did it fall?', 'One button', 'Robot helper'] },
+  uz: { dir: '', title: 'Robojon: qisqa video', slogan: ['Öylab top.', 'Özing yasa!'], note: 'Videolardagi robotlar: sun’iy intellekt yordamida yaratilgan tasvirlar va 3D modellar.', close: 'Yopiş', sound: 'Ovozni yoqiş', speed: 'Tezlik', time: 'Vaqt', fail: 'Video yuklanmadi. Qayta uriniş uçun bosing', dot: ',',
+    names: ['Robojon: robot yaratiş platformasi', 'Yuradigan telefon', 'Yana telefondami?', 'Kelajak kasbi', 'Rasmdan robotgaça', 'Oşxonada örgimçak', 'Robot kuçuk', 'Hammasi bir joyda', 'Eng zör sovğa', 'Marsdagi robot', 'Nega yiqildi?', 'Bitta tugma', 'Robot yordamçi',
+      "Tozi it", "Örgimçak", "Droid", "Uçqur", "Atlet", "Metamorf", "Yiqilmas", "Yaltiroq qönğiz", "Gidravlik", "Kentavr", "Yurağon", "Devorçi", "Yölboşçi", "Çaqmoq", "Şar", "Tandem", "Xizmatkor", "Marsoxod", "Jonglyor", "Konvertoplan", "Çigirtka", "Qutqaruvçi", "Oltinçi öq", "Drifter", "Qisqiçbaqa", "Şturman", "Şerik", "Qoyaçi", "Şnekli kema", "Çopar", "Uçar qöl", "Şogird", "Izquvar", "Oy moduli", "Mexanik", "Agronom"],
+    parts: ["Yangi robotlar", "Birinçi turkum"] },
+  ru: { dir: 'ru/', title: 'Robojon: короткие ролики', slogan: ['Придумай робота.', 'Собери его сам!'], note: 'Роботы в роликах: изображения и 3D-модели, созданные с помощью искусственного интеллекта.', close: 'Закрыть', sound: 'Включить звук', speed: 'Скорость', time: 'Время', fail: 'Ролик не загрузился. Нажмите, чтобы попробовать ещё раз', dot: ',',
+    names: ['Robojon: платформа для создания роботов', 'Ходячий телефон', 'Опять в телефоне?', 'Профессия будущего', 'От рисунка до робота', 'Паук на кухне', 'Робот-щенок', 'Всё в одном месте', 'Лучший подарок', 'Робот на Марсе', 'Почему он упал?', 'Одна кнопка', 'Робот-помощник',
+      "Борзая", "Паук", "Дроид", "Пилот", "Атлет", "Метаморф", "Неваляшка", "Светлячок", "Гидравлик", "Кентавр", "Ходок", "Стенолаз", "Вожак", "Молния", "Шар", "Тандем", "Дворецкий", "Марсоход", "Жонглёр", "Конвертоплан", "Кузнечик", "Спасатель", "Шестая ось", "Дрифтер", "Краб", "Штурман", "Напарник", "Скалолаз", "Шнекоход", "Посыльный", "Летающая рука", "Подмастерье", "Следопыт", "Лунный модуль", "Механик", "Агроном"],
+    parts: ["Новые роботы", "Первая серия"] },
+  en: { dir: 'en/', title: 'Robojon: short videos', slogan: ['Imagine it.', 'Build it!'], note: 'The robots in these videos are images and 3D models created with AI.', close: 'Close', sound: 'Turn on sound', speed: 'Speed', time: 'Time', fail: 'The video did not load. Tap to try again', dot: '.',
+    names: ['Robojon: the platform for creating robots', 'The walking phone', 'On the phone again?', 'A job of the future', 'From sketch to robot', 'Spider in the kitchen', 'Robot puppy', 'All in one place', 'The best gift', 'Robot on Mars', 'Why did it fall?', 'One button', 'Robot helper',
+      "Greyhound", "Spider", "Droid", "Pilot", "Athlete", "Metamorph", "Wobbler", "Firefly", "Hydro", "Centaur", "Walker", "Wall Climber", "Leader", "Lightning", "Sphere", "Tandem", "Butler", "Mars Rover", "Juggler", "Tiltrotor", "Grasshopper", "Rescuer", "Sixth Axis", "Drifter", "Crab", "Navigator", "Partner", "Rock Climber", "Screw Rover", "Courier", "Flying Arm", "Apprentice", "Pathfinder", "Moon Lander", "Mechanic", "Agronomist"],
+    parts: ["New robots", "First series"] },
 };
 // язык: из ссылки (?lang=ru), потом прошлый выбор, иначе узбекский
 let lang = new URLSearchParams(location.search).get('lang'); if (!T[lang]) try { lang = localStorage.getItem('robojon-media-lang'); } catch {} if (!T[lang]) lang = 'uz';
-const N = 13, SPEEDS = [1, 1.5, 2], $ = id => document.getElementById(id);
-const id = i => String(i).padStart(2, '0'), mod = i => ((i % N) + N) % N;
+// порядок на странице: 0 платформа, потом новые роботы (файлы 13–48), потом первая серия (01–12)
+const ORDER = [0, ...Array.from({ length: 36 }, (_, i) => i + 13), ...Array.from({ length: 12 }, (_, i) => i + 1)];
+const N = ORDER.length, SPEEDS = [1, 1.5, 2], $ = id => document.getElementById(id);
+const id = i => String(ORDER[i]).padStart(2, '0'), mod = i => ((i % N) + N) % N;
 const grid = $('grid'), player = $('player'), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+const cards = [], heads = [];
 for (let i = 0; i < N; i++) {
+  if (ORDER[i] === 13 || ORDER[i] === 1) { const h = document.createElement('h2'); heads.push(h); grid.append(h); }
   const b = document.createElement('button'); b.className = i ? 'card' : 'card wide';
   b.innerHTML = `<img src="p/${i ? id(i) : '00w'}.webp" alt="" width="${i ? 720 : 1080}" height="${i ? 1280 : 760}"${i > 4 ? ' loading="lazy"' : ''}><span></span>`;
-  b.onclick = () => open(i); grid.append(b);
+  b.onclick = () => open(i); cards.push(b); grid.append(b);
 }
 function words() {
   const t = T[lang]; document.documentElement.lang = lang; document.title = t.title;
   $('slogan').innerHTML = `${t.slogan[0]} <b>${t.slogan[1]}</b>`; $('note').textContent = t.note; $('unmute').textContent = t.sound;
   $('close').setAttribute('aria-label', t.close); $('speed').setAttribute('aria-label', t.speed); $('seek').setAttribute('aria-label', t.time);
-  [...grid.children].forEach((b, i) => b.lastChild.textContent = t.names[i]);
+  cards.forEach((b, i) => b.lastChild.textContent = t.names[ORDER[i]]); heads.forEach((h, i) => h.textContent = t.parts[i]);
   document.querySelectorAll('#langs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang)); document.querySelectorAll('.slide').forEach(s => s.dataset.fail = t.fail);
 }
 $('langs').onclick = e => {
@@ -80,7 +90,7 @@ function place(dy = 0, ms = 0) {
   slides.forEach((s, k) => { s.el.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.8,.3,1)` : 'none'; s.el.style.transform = `translateY(calc(${(k - 1) * 100}% + ${dy}px))`; });
 }
 function show() {
-  place(); $('num').textContent = `${cur + 1}/${N}`; $('name').textContent = T[lang].names[cur]; pause(false); paint();
+  place(); $('num').textContent = `${cur + 1}/${N}`; $('name').textContent = T[lang].names[ORDER[cur]]; pause(false); paint();
   put(slides[1], cur); play();
   slides[1].ready.then(() => { if (!opened) return; put(slides[2], mod(cur + 1)); slides[2].ready.then(() => opened && put(slides[0], mod(cur - 1))); });
   history.replaceState(history.state, '', '#' + (cur + 1));
@@ -106,7 +116,7 @@ function shut() {
   if (!opened) return; opened = false; player.hidden = true; document.documentElement.classList.remove('lock');
   slides.forEach(s => { s.v.pause(); s.v.removeAttribute('src'); s.v.load(); s.i = -1; });
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  grid.children[cur].focus({ preventScroll: true }); grid.children[cur].scrollIntoView({ block: 'nearest' });
+  cards[cur].focus({ preventScroll: true }); cards[cur].scrollIntoView({ block: 'nearest' });
 }
 const back = () => history.state && history.state.p ? history.back() : (shut(), history.replaceState(null, '', location.pathname + location.search));
 addEventListener('popstate', shut);
@@ -141,4 +151,4 @@ addEventListener('keydown', e => {
   e.preventDefault();
 });
 document.addEventListener('visibilitychange', () => { if (opened && !paused) document.hidden ? slides[1].v.pause() : play(); });
-if (/^#([1-9]|1[0-3])$/.test(location.hash)) { const i = +location.hash.slice(1) - 1; history.replaceState(null, '', location.pathname + location.search); grid.children[i].scrollIntoView({ block: 'center' }); }
+if (/^#\d{1,2}$/.test(location.hash) && +location.hash.slice(1) >= 1 && +location.hash.slice(1) <= N) { const i = +location.hash.slice(1) - 1; history.replaceState(null, '', location.pathname + location.search); cards[i].scrollIntoView({ block: 'center' }); }
